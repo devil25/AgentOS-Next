@@ -53,7 +53,7 @@ MAX_PROVIDER_PROMPT_CHARS = 15_000
 MAX_PROVIDER_PROMPT_BYTES = 48 * 1024
 
 _SCHEMA_KEYS = {
-    "$defs", "$ref", "$anchor", "type", "properties", "required", "items",
+    "$defs", "definitions", "$schema", "$id", "$ref", "$anchor", "type", "properties", "required", "items",
     "enum", "const", "additionalProperties", "oneOf", "anyOf", "allOf",
     "not", "minItems", "maxItems", "minLength", "maxLength", "minimum",
     "maximum", "exclusiveMinimum", "exclusiveMaximum", "pattern", "format",
@@ -145,8 +145,8 @@ def build_provider_envelope_prompt(
         )
         catalog.append({
             "name": item["name"],
-            # Descriptions/examples are verbose annotations; retain the schema
-            # constraints and field names required to construct valid calls.
+            # Keep a concise purpose while dropping unbounded prose and schema annotations.
+            "description": str(item.get("description") or "")[:160],
             "parameters": _compact_schema(parameters),
         })
     if not catalog:
