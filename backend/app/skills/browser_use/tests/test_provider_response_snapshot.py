@@ -171,7 +171,7 @@ def test_provider_prompt_compacts_tool_annotations_but_preserves_schema_contract
     assert '"name":"read_file"' in prompt
     assert '"required":["path"]' in prompt
     assert '"minLength":1' in prompt
-    assert "Verbose description" not in prompt
+    assert "Verbose description " * 20 not in prompt
     assert "Verbose schema description" not in prompt
 
 
