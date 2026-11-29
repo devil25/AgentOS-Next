@@ -93,32 +93,68 @@ def _raise_for_tool_failure(payload: Any) -> None:
         raise ProviderWebError(code, f"Browser tool did not complete ({status or 'error'}): {detail}")
 
 
-def _check_serialized_tool_text(value: str) -> str:
-    """Reject serialized failure envelopes regardless of the transport wrapper."""
-    try:
-        payload = json.loads(value)
-    except (TypeError, json.JSONDecodeError):
-        return value
-    _raise_for_tool_failure(payload)
-    return value
+def _tool_text(result: Any, *, _depth: int = 0) -> str:
+    """Extract readable text from native or JSON-serialized MCP results.
 
+    ToolBatchRunner returns serialized MCP envelopes. Treating that JSON as
+    page text makes the provider parser miss the selected-tab marker even
+    though the envelope contains a valid content item with the page listing.
+    Unwrap only known MCP result fields; never infer a page from arbitrary JSON.
+    """
+    if _depth > 4:
+        raise ProviderWebError("browser_tool_result_invalid", "Browser tool result nesting was too deep.")
 
-def _tool_text(result: Any) -> str:
     if isinstance(result, str):
-        # ToolBatchRunner returns serialized tool outcomes as strings. Treat
-        # explicit blocked/error states as failures, not as successful UI text.
-        return _check_serialized_tool_text(result)
+        try:
+            payload = json.loads(result)
+        except (TypeError, json.JSONDecodeError):
+            return result
+        if isinstance(payload, (dict, list)):
+            return _tool_text(payload, _depth=_depth + 1)
+        return result
+
     lines = getattr(result, "lines", None)
     if isinstance(lines, list):
-        return _check_serialized_tool_text("\n".join(str(line) for line in lines))
+        return _tool_text("\n".join(str(line) for line in lines), _depth=_depth + 1)
+
+    if isinstance(result, list):
+        parts = [
+            str(item.get("text") or "")
+            for item in result
+            if isinstance(item, dict) and item.get("type") == "text"
+        ]
+        return _tool_text("\n".join(part for part in parts if part), _depth=_depth + 1)
+
     if isinstance(result, dict):
         _raise_for_tool_failure(result)
+        if result.get("isError") or result.get("is_error"):
+            raise ProviderWebError(
+                str(result.get("code") or result.get("error_code") or "browser_tool_error"),
+                str(result.get("message") or result.get("error") or "Browser tool reported an error."),
+            )
+
         content = result.get("content")
         if isinstance(content, list):
-            text = "\n".join(str(item.get("text") or "") for item in content if isinstance(item, dict))
-            return _check_serialized_tool_text(text)
-        text = str(result.get("text") or result.get("output") or "")
-        return _check_serialized_tool_text(text)
+            parts = [
+                str(item.get("text") or "")
+                for item in content
+                if isinstance(item, dict) and item.get("type", "text") == "text" and item.get("text") is not None
+            ]
+            if parts:
+                return _tool_text("\n".join(parts), _depth=_depth + 1)
+
+        structured = result.get("structured_content") or result.get("structuredContent")
+        if structured is not None:
+            extracted = _tool_text(structured, _depth=_depth + 1)
+            if extracted:
+                return extracted
+
+        for key in ("text", "output", "snapshot"):
+            value = result.get(key)
+            if isinstance(value, str) and value:
+                return _tool_text(value, _depth=_depth + 1)
+        return ""
+
     return str(result or "")
 
 
@@ -423,15 +459,7 @@ class ProviderWebSession:
                 if attempt == 1 and isinstance(rollover_task_text, str) and rollover_task_text.strip()
                 else task_text
             )
-            try:
-                prompt = build_provider_envelope_prompt(request_text, available_tools, markers)
-            except ProviderSnapshotError as exc:
-                code = (
-                    "provider_prompt_too_large"
-                    if "provider_prompt_too_large" in str(exc)
-                    else "invalid_provider_prompt"
-                )
-                raise ProviderWebError(code, str(exc)) from exc
+            prompt = build_provider_envelope_prompt(request_text, available_tools, markers)
             try:
                 submission = await self.submit_message(prompt, expected_provider=provider)
             except ProviderWebError as exc:
