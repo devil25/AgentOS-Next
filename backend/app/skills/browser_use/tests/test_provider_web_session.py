@@ -546,3 +546,25 @@ async def test_submission_stops_when_composer_fill_is_rejected():
 
     assert error.value.code == "approval_denied"
     assert [name for name, _ in calls] == ["list_pages", "take_snapshot", "fill"]
+
+
+
+@pytest.mark.asyncio
+async def test_oversized_provider_prompt_is_rejected_before_composer_inspection_or_mutation():
+    calls = []
+
+    async def invoke(name, args):
+        calls.append((name, args))
+        if name == "list_pages":
+            return "## Pages\\n7: ChatGPT (https://chatgpt.com/) [selected]"
+        raise AssertionError(f"No browser action is allowed after prompt preflight failure: {name}")
+
+    with pytest.raises(ProviderWebError) as error:
+        await ProviderWebSession(invoke).request_envelope(
+            "Preserve this complete original task " + ("x" * 16_000),
+            [{"name": "read_file", "parameters": {"type": "object"}}],
+        )
+
+    assert error.value.code == "provider_prompt_too_large"
+    assert "No text was entered or submitted" in str(error.value)
+    assert [name for name, _ in calls] == ["list_pages"]
