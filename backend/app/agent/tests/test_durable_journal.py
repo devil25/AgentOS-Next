@@ -44,6 +44,42 @@ def _commit_resume_input(db: Database, created):
     )
 
 
+def test_count_operations_excludes_only_preserved_devtools_transport_names(tmp_path):
+    from app.agent.tool_observations import DEVTOOLS_PREFIX
+
+    db = _new_database(tmp_path / "agent.db")
+    journal = Journal(db)
+    created = _create_run(journal)
+    common = {
+        "run_id": created["run_id"],
+        "owner_instance_id": "owner-a",
+        "attempt": created["attempt"],
+        "operation_kind": "browser_action",
+        "effect_class": "opaque_effect",
+    }
+    journal.prepare_operation(
+        **common,
+        operation_id="op-devtools-click",
+        tool_name=f"{DEVTOOLS_PREFIX}click",
+    )
+    journal.prepare_operation(
+        **common,
+        operation_id="op-user-browser-action",
+        tool_name="browser_action",
+    )
+
+    persisted_tool_name = db.fetchone(
+        "SELECT tool_name FROM run_operations WHERE run_id = ? AND operation_id = ?",
+        (created["run_id"], "op-devtools-click"),
+    )["tool_name"]
+    assert persisted_tool_name == f"{DEVTOOLS_PREFIX}click"
+    assert journal.count_operations(created["run_id"]) == 2
+    assert journal.count_operations(
+        created["run_id"], exclude_tool_prefix=DEVTOOLS_PREFIX
+    ) == 1
+    db.close()
+
+
 def test_run_links_only_its_saved_assistant_message_after_restart(tmp_path):
     db = _new_database(tmp_path / "agent.db")
     journal = Journal(db)

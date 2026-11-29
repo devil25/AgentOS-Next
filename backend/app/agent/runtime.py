@@ -148,6 +148,9 @@ class AgentRuntime:
             max_turn_seconds=max_turn_seconds,
             max_llm_call_seconds=max_llm_call_seconds,
             max_tokens_per_turn=max_tokens_per_turn,
+            # Browser-hosted reasoning is selected independently of the API
+            # provider. The visible selected tab identifies the actual site.
+            browser_provider_enabled=bool(getattr(llm_cfg, "browser_provider_enabled", False)),
         )
         visible_tool_names = {
             tool["name"] for tool in self.tool_registry.get_all_tools(visible_only=True)

@@ -1,4 +1,4 @@
-"""Copy the bundled extension to a stable folder and pair it with Monaw.
+"""Copy the bundled extension to a stable folder and pair it with AgentOS-Next.
 
 Chrome 137+ ignores ``--load-extension``, so the user loads the copied folder
 once with "Load unpacked". The pairing file in that folder tells the extension
@@ -74,7 +74,7 @@ def install_extension(port: int) -> dict[str, Any]:
     source = common.bundled_extension_dir()
     if not manifest_version(source):
         raise ExtensionInstallError(
-            "The Monaw extension files are missing from this installation.",
+            "The AgentOS-Next extension files are missing from this installation.",
             reason_code="extension_source_missing",
         )
     target = common.installed_extension_dir()
@@ -83,7 +83,7 @@ def install_extension(port: int) -> dict[str, Any]:
         write_pairing(port, target)
     except OSError as exc:
         raise ExtensionInstallError(
-            "Could not copy the Monaw extension into your Monaw folder.",
+            "Could not copy the AgentOS-Next extension into your AgentOS-Next folder.",
             reason_code="extension_install_failed",
         ) from exc
     return {"folder": str(target), "version": manifest_version(target)}

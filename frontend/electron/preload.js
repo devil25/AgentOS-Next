@@ -94,6 +94,24 @@ const electronAPI = Object.freeze({
   isWindowMaximized: () => ipcRenderer.invoke('window:is-maximized'),
   onWindowMaximized,
   clearAppCache: () => ipcRenderer.invoke('storage:clear-app-cache'),
+  embeddedBrowser: Object.freeze({
+    create: () => ipcRenderer.invoke('browser:create'),
+    createTab: () => ipcRenderer.invoke('browser:new-tab'),
+    activateTab: (id) => ipcRenderer.invoke('browser:activate-tab', id),
+    closeTab: (id) => ipcRenderer.invoke('browser:close-tab', id),
+    setBounds: (bounds) => ipcRenderer.invoke('browser:bounds', bounds),
+    navigate: (url) => ipcRenderer.invoke('browser:navigate', safeString(url, 'browser URL', 8192)),
+    back: () => ipcRenderer.invoke('browser:back'),
+    forward: () => ipcRenderer.invoke('browser:forward'),
+    reload: () => ipcRenderer.invoke('browser:reload'),
+    close: () => ipcRenderer.invoke('browser:close'),
+    onState: (listener) => {
+      if (typeof listener !== 'function') throw new TypeError('Invalid browser listener')
+      const handler = (_event, state) => listener(state)
+      ipcRenderer.on('browser:state', handler)
+      return () => ipcRenderer.removeListener('browser:state', handler)
+    },
+  }),
   backendBaseUrl,
   platform: process.platform,
   isElectron: true,

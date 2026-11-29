@@ -22,12 +22,12 @@ from .session import ToolError
 CONNECT_WAIT_S = 35.0
 
 NOT_SET_UP = (
-    "The Monaw Chrome extension is not set up. Ask the user to open Monaw Settings > Browser "
+    "The AgentOS-Next Chrome extension is not set up. Ask the user to open AgentOS-Next Settings > Browser "
     "and click Set up extension."
 )
 NOT_CONNECTED = (
-    "Chrome is open but the Monaw extension has not connected. Ask the user to check that the "
-    "Monaw extension is turned on at chrome://extensions in the Chrome profile they want Monaw to use."
+    "Chrome is open but the AgentOS-Next extension has not connected. Ask the user to check that the "
+    "AgentOS-Next extension is turned on at chrome://extensions in the Chrome profile they want AgentOS-Next to use."
 )
 
 

@@ -43,6 +43,7 @@ from app.agent.tool_cancellation import set_tool_scope, reset_tool_scope
 from app.agent.harness.workers import unfinished_workers
 from app.agent.tool_observations import attachment_image_payloads
 from app.agent.harness.tool_runner import ToolBatchRunner
+from app.skills.browser_use.provider_agent_loop import ProviderBrowserModelClient
 from app.agent.harness.model_request import ModelRequestRunner, ModelRequestError
 from app.agent.harness.turn_transcript import TurnTranscript
 from app.agent.harness.tool_protocol import ToolCallResult
@@ -129,6 +130,7 @@ class TurnLoop:
         observability: ObservabilityPort | None = None,
         max_parallel_tool_calls: int = 4,
         max_tokens_per_turn: int = 0,
+        browser_provider_enabled: bool = False,
     ) -> None:
         self.llm_client = llm_client
         self.registry = registry
@@ -142,6 +144,7 @@ class TurnLoop:
         self.max_parallel_tool_calls = max(1, int(max_parallel_tool_calls))
         # Model tokens (input and output, as providers report them) per turn; 0 is no limit.
         self.max_tokens_per_turn = max(0, int(max_tokens_per_turn))
+        self.browser_provider_enabled = bool(browser_provider_enabled)
         self.executor = ToolExecutor()
         self.max_identical_calls = 2
         self.execution_gate = ExecutionGateService(executor=self.executor)
@@ -252,8 +255,13 @@ class TurnLoop:
             max_parallel=self.max_parallel_tool_calls, max_identical_calls=self.max_identical_calls,
             stuck_rounds_limit=self.STUCK_ROUNDS_LIMIT, guard_blocks_limit=self.GUARD_BLOCKS_LIMIT,
         )
+        model_client = (
+            ProviderBrowserModelClient(base_client=self.llm_client, tool_runner=tool_runner)
+            if self.browser_provider_enabled
+            else self.llm_client
+        )
         model_runner = ModelRequestRunner(
-            self.llm_client, timeout_seconds=self.max_llm_call_seconds, observer=observer, emit=_put,
+            model_client, timeout_seconds=self.max_llm_call_seconds, observer=observer, emit=_put,
             on_request=lambda: _transition(run_state.model_call),
         )
 

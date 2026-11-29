@@ -3,6 +3,7 @@ import { AppBar } from './components/AppBar'
 import { StartupScreen } from './components/StartupScreen'
 import { Sidebar } from './components/Sidebar'
 import { ChatWindow } from './components/ChatWindow'
+import { EmbeddedBrowserPanel } from './components/EmbeddedBrowserPanel'
 import { InputBar } from './components/InputBar'
 import { ApprovalToast } from './components/ApprovalToast'
 import { AccessGrantCard } from './components/AccessGrantCard'
@@ -115,6 +116,7 @@ export default function App() {
   const [guideDismissed, setGuideDismissed] = useState(readGuideDismissed)
   const [guideRefreshKey, setGuideRefreshKey] = useState(0)
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false)
+  const [embeddedBrowserOpen, setEmbeddedBrowserOpen] = useState(false)
   const [isBackendReady, setIsBackendReady] = useState(() => typeof window === 'undefined' || !window.electronAPI?.isElectron)
   const [theme, setTheme] = useState<ThemeMode>(() => initialTheme())
   const [approvalMode, setApprovalMode] = useState<ApprovalMode>('default')
@@ -682,6 +684,8 @@ export default function App() {
         renameFeedback={activeConvId ? actionFeedback[`conversation:${activeConvId}`] : undefined}
         status={!isBackendReady ? 'starting' : isStreaming ? 'working' : 'ready'}
         approvalMode={approvalMode}
+        browserOpen={embeddedBrowserOpen}
+        onToggleBrowser={() => setEmbeddedBrowserOpen((value) => !value)}
         onOpenPermissions={() => openSettings('permissions')}
         actions={activeConvId && <ChangesReview key={activeConvId} conversationId={activeConvId} runs={runController.runs} snapshot={runController.snapshot}
           legacyUndo={(() => {
@@ -732,6 +736,7 @@ export default function App() {
         />
 
         <div className="flex min-w-0 flex-1 flex-col">
+          {embeddedBrowserOpen ? <EmbeddedBrowserPanel /> : (
           <main className="flex min-h-0 min-w-0 flex-1 flex-col">
             <ChatWindow
               messages={messages}
@@ -819,6 +824,7 @@ export default function App() {
               onApprovalModeChange={handleApprovalModeChange}
             />
           </main>
+          )}
         </div>
       </div>
 

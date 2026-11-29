@@ -25,9 +25,11 @@ test('window.open sends only web links to the system browser', () => {
   assert.equal(windowOpenTarget('', policy), 'deny')
 })
 
-test('main window open handler always denies new windows', () => {
-  const handler = mainSource.match(/setWindowOpenHandler\(\(\{ url \}\) => \{[\s\S]*?\n  \}\)/)
-  assert.ok(handler, 'setWindowOpenHandler block not found')
-  assert.match(handler[0], /windowOpenTarget\(/)
+test('main window open handler denies new windows and only forwards external web links', () => {
+  const handler = mainSource.match(/mainWindow\.webContents\.setWindowOpenHandler\(\(\{ url \}\) => \{[\s\S]*?\n  \}\)/)
+  assert.ok(handler, 'main window setWindowOpenHandler block not found')
+  assert.match(handler[0], /windowOpenTarget\(url/)
+  assert.match(handler[0], /openExternalUrl\(url\)/)
+  assert.match(handler[0], /return \{ action: 'deny' \}/)
   assert.doesNotMatch(handler[0], /action:\s*'allow'/)
 })

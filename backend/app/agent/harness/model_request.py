@@ -115,6 +115,9 @@ class ModelRequestRunner:
             elif isinstance(exc, TimeoutError):
                 code = "llm_timeout"
                 message = f"Timed out: LLM call exceeded {self.timeout_seconds}s limit."
+            elif getattr(exc, "code", ""):
+                code = str(exc.code)
+                message = str(exc)
             else:
                 code, message = "provider_error", f"Provider error: {exc}"
             self.observer.error(str(exc), error_type=code, metadata={"phase": "llm_call", **request.metadata})

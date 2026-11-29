@@ -1,11 +1,13 @@
-const { app, BrowserWindow, ipcMain, dialog, session, shell, nativeTheme, safeStorage, clipboard, Notification } = require('electron')
+const { app, BrowserWindow, WebContentsView, ipcMain, dialog, session, shell, nativeTheme, safeStorage, clipboard, Notification } = require('electron')
 const path = require('path')
 const os = require('os')
 const { spawn, spawnSync } = require('child_process')
 const http = require('http')
 const fs = require('fs')
+const crypto = require('crypto')
 const { fileURLToPath } = require('url')
 const runtimeConfig = require('../config/runtime.json')
+app.setName('AgentOS-Next')
 const { backendLaunch } = require('./backend-launch.cjs')
 const { createUpdateController } = require('./updates.cjs')
 const { portInUse, startupFailureMessage } = require('./backend-startup.cjs')
@@ -20,6 +22,7 @@ const {
 } = require('./control-auth')
 const { SECRET_FIELDS, createCredentialVault } = require('./credential-vault')
 const { createMcpCredentialVault, createMcpCredentialService } = require('./mcp-credential-vault.cjs')
+const { createEmbeddedBrowserBridge } = require('./embedded-browser-bridge.cjs')
 const { isExternalOpenableUrl, windowOpenTarget } = require('./navigation-policy')
 const CREDENTIAL_IDS = new Set(Object.keys(SECRET_FIELDS))
 const MAX_IPC_STRING_LENGTH = 20_000
@@ -36,17 +39,23 @@ let CONTROL_PROFILE_ID = null
 const BACKEND_RESTART_EXIT_CODE = 78
 const isDev = !app.isPackaged
 const useDevServer = useDevelopmentRenderer(app.isPackaged)
-const APP_USER_MODEL_ID = 'com.monaw.agent'
+const APP_USER_MODEL_ID = 'com.agentos.next'
 const LEGACY_USER_DATA_DIR_NAMES = ['AI Agent', 'ai-agent']
 const APP_THEME_COLORS = {
-  dark: '#111b13',
-  light: '#f7fbdf',
+  dark: '#0b172a',
+  light: '#e0f2fe',
 }
 // The renderer draws its own app bar; on Windows/Linux the native caption
 // buttons are overlaid on it, so their colors must match the bar surface.
 const WINDOW_ACTIONS = new Set(['minimize', 'toggle-maximize', 'close'])
 
 let mainWindow = null
+let embeddedBrowserView = null
+const embeddedBrowserViews = new Map()
+let activeEmbeddedBrowserId = null
+let embeddedBrowserBounds = { x: 0, y: 0, width: 0, height: 0 }
+let embeddedBrowserBridge = null
+let embeddedBrowserState = { url: '', title: '', loading: false, canGoBack: false, canGoForward: false, tabs: [] }
 let backendProcess = null
 let backendUvCommand = null
 let appQuitting = false
@@ -65,7 +74,11 @@ function currentBackendLaunch() {
 }
 
 function getMonawHomeDir() {
-  return process.env.MONAW_HOME || process.env.AGENT_HOME || path.join(os.homedir(), '.monaw')
+  const explicitHome = process.env.MONAW_HOME || process.env.AGENT_HOME
+  if (explicitHome) return explicitHome
+  const explicitRuntime = process.env.AGENT_RUNTIME_DIR
+  if (explicitRuntime) return path.basename(explicitRuntime).toLowerCase() === 'runtime' ? path.dirname(explicitRuntime) : explicitRuntime
+  return path.join(os.homedir(), '.monaw')
 }
 
 function installUserDataDir() {
@@ -75,7 +88,7 @@ function installUserDataDir() {
 }
 
 function getBackendRuntimeDir() {
-  return path.join(getMonawHomeDir(), 'runtime')
+  return process.env.AGENT_RUNTIME_DIR || path.join(getMonawHomeDir(), 'runtime')
 }
 
 function getBackendWorkspaceDir() {
@@ -473,6 +486,246 @@ function applyNativeTheme(theme) {
   }
 }
 
+function normalizeEmbeddedBrowserUrl(value) {
+  const input = assertIpcString(value, 'browser URL', 8192).trim()
+  if (!input) throw new Error('Enter a website address.')
+  const candidate = /^[a-z][a-z0-9+.-]*:\/\//i.test(input) ? input : `https://${input}`
+  let url
+  try { url = new URL(candidate) } catch { throw new Error('Invalid website address.') }
+  if (!['http:', 'https:'].includes(url.protocol) || !url.hostname) {
+    throw new Error('Only HTTP and HTTPS websites are allowed in the embedded browser.')
+  }
+  return url.toString()
+}
+
+function publishEmbeddedBrowserState() {
+  if (!mainWindow || mainWindow.isDestroyed()) return
+  const contents = embeddedBrowserView?.webContents
+  const next = {
+    ...embeddedBrowserState,
+    url: contents?.getURL() || embeddedBrowserState.url,
+    title: contents?.getTitle() || embeddedBrowserState.title,
+    loading: Boolean(contents?.isLoading()),
+    canGoBack: Boolean(contents?.navigationHistory?.canGoBack?.() ?? contents?.canGoBack?.()),
+    canGoForward: Boolean(contents?.navigationHistory?.canGoForward?.() ?? contents?.canGoForward?.()),
+    tabs: [...embeddedBrowserViews.values()].filter(view => !view.webContents.isDestroyed()).map(view => ({
+      id: view.webContents.id,
+      url: view.webContents.getURL() || '',
+      title: view.webContents.getTitle() || '',
+      active: view.webContents.id === activeEmbeddedBrowserId,
+    })),
+  }
+  embeddedBrowserState = next
+  mainWindow.webContents.send('browser:state', next)
+}
+
+function setActiveEmbeddedBrowserTab(id) {
+  const view = embeddedBrowserViews.get(Number(id))
+  if (!view || view.webContents.isDestroyed()) throw new Error('The requested embedded browser page does not exist.')
+  activeEmbeddedBrowserId = view.webContents.id
+  embeddedBrowserView = view
+  setEmbeddedBrowserBounds(embeddedBrowserBounds)
+  embeddedBrowserState = {
+    url: view.webContents.getURL(),
+    title: view.webContents.getTitle(),
+    loading: view.webContents.isLoading(),
+    canGoBack: Boolean(view.webContents.navigationHistory?.canGoBack?.() ?? view.webContents.canGoBack()),
+    canGoForward: Boolean(view.webContents.navigationHistory?.canGoForward?.() ?? view.webContents.canGoForward()),
+  }
+  publishEmbeddedBrowserState()
+  return view.webContents
+}
+
+function destroyEmbeddedBrowserTab(id) {
+  const view = embeddedBrowserViews.get(Number(id))
+  if (!view) return false
+  if (embeddedBrowserViews.size <= 1) throw new Error('The last open page cannot be closed.')
+  embeddedBrowserViews.delete(Number(id))
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    try { mainWindow.contentView.removeChildView(view) } catch {}
+  }
+  if (activeEmbeddedBrowserId === Number(id)) {
+    const next = embeddedBrowserViews.values().next().value
+    activeEmbeddedBrowserId = null
+    embeddedBrowserView = null
+    if (next) setActiveEmbeddedBrowserTab(next.webContents.id)
+  }
+  try { if (!view.webContents.isDestroyed()) view.webContents.close() } catch {}
+  publishEmbeddedBrowserState()
+  return true
+}
+
+function destroyEmbeddedBrowser() {
+  for (const view of embeddedBrowserViews.values()) {
+    try {
+      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.contentView.removeChildView(view)
+      if (!view.webContents.isDestroyed()) view.webContents.close()
+    } catch (error) {
+      console.warn('[browser] Failed to close embedded browser:', error.message)
+    }
+  }
+  embeddedBrowserViews.clear()
+  embeddedBrowserView = null
+  activeEmbeddedBrowserId = null
+  embeddedBrowserBounds = { x: 0, y: 0, width: 0, height: 0 }
+  embeddedBrowserState = { url: '', title: '', loading: false, canGoBack: false, canGoForward: false, tabs: [] }
+  publishEmbeddedBrowserState()
+}
+
+function createEmbeddedBrowserTab({ active = true } = {}) {
+  if (!mainWindow || mainWindow.isDestroyed()) throw new Error('The application window is not ready.')
+  const view = new WebContentsView({
+    webPreferences: {
+      partition: 'persist:agentos-browser',
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      webSecurity: true,
+      allowRunningInsecureContent: false,
+    },
+  })
+  const contents = view.webContents
+  embeddedBrowserViews.set(contents.id, view)
+  view.setVisible(false)
+  mainWindow.contentView.addChildView(view)
+  contents.session.setPermissionCheckHandler(() => false)
+  contents.session.setPermissionRequestHandler((_requestingContents, _permission, callback) => callback(false))
+  contents.setWindowOpenHandler(({ url }) => {
+    try {
+      const safeUrl = normalizeEmbeddedBrowserUrl(url)
+      void contents.loadURL(safeUrl)
+    } catch {
+      console.warn('[browser] Blocked popup navigation:', url)
+    }
+    return { action: 'deny' }
+  })
+  contents.on('will-navigate', (event, url) => {
+    try { normalizeEmbeddedBrowserUrl(url) } catch { event.preventDefault() }
+  })
+  contents.on('will-redirect', (event, url) => {
+    try { normalizeEmbeddedBrowserUrl(url) } catch { event.preventDefault() }
+  })
+  const isActive = () => activeEmbeddedBrowserId === contents.id
+  contents.once('destroyed', () => {
+    if (embeddedBrowserViews.get(contents.id) !== view) return
+    embeddedBrowserViews.delete(contents.id)
+    if (activeEmbeddedBrowserId === contents.id) {
+      const next = embeddedBrowserViews.values().next().value
+      activeEmbeddedBrowserId = null
+      embeddedBrowserView = null
+      if (next) setActiveEmbeddedBrowserTab(next.webContents.id)
+    }
+  })
+  contents.on('did-start-loading', () => {
+    if (!isActive()) return
+    embeddedBrowserState.loading = true
+    publishEmbeddedBrowserState()
+  })
+  contents.on('did-stop-loading', () => {
+    if (!isActive()) return
+    embeddedBrowserState.loading = false
+    embeddedBrowserState.url = contents.getURL()
+    embeddedBrowserState.title = contents.getTitle()
+    publishEmbeddedBrowserState()
+  })
+  contents.on('page-title-updated', (_event, title) => {
+    if (!isActive()) return
+    embeddedBrowserState.title = String(title || '').slice(0, 500)
+    publishEmbeddedBrowserState()
+  })
+  contents.on('did-navigate', (_event, url) => {
+    if (!isActive()) return
+    embeddedBrowserState.url = url
+    publishEmbeddedBrowserState()
+  })
+  contents.on('did-navigate-in-page', (_event, url) => {
+    if (!isActive()) return
+    embeddedBrowserState.url = url
+    publishEmbeddedBrowserState()
+  })
+  contents.on('render-process-gone', (_event, details) => {
+    if (!isActive()) return
+    embeddedBrowserState.loading = false
+    embeddedBrowserState.title = 'Page process stopped: ' + details.reason
+    publishEmbeddedBrowserState()
+  })
+  if (active || activeEmbeddedBrowserId === null) setActiveEmbeddedBrowserTab(contents.id)
+  else setEmbeddedBrowserBounds(embeddedBrowserBounds)
+  publishEmbeddedBrowserState()
+  return view
+}
+
+function createEmbeddedBrowser() {
+  if (embeddedBrowserView && !embeddedBrowserView.webContents.isDestroyed()) return embeddedBrowserView
+  return createEmbeddedBrowserTab({ active: true })
+}
+
+function getEmbeddedBrowserTabs() {
+  if (embeddedBrowserViews.size === 0) createEmbeddedBrowserTab({ active: true })
+  return [...embeddedBrowserViews.values()].map(view => ({
+    webContents: view.webContents,
+    active: view.webContents.id === activeEmbeddedBrowserId,
+  }))
+}
+
+function activateEmbeddedBrowserTab(id) {
+  return setActiveEmbeddedBrowserTab(id)
+}
+
+function closeEmbeddedBrowserTab(id) {
+  return destroyEmbeddedBrowserTab(id)
+}
+
+function setEmbeddedBrowserBounds(bounds) {
+  if (!mainWindow || mainWindow.isDestroyed()) return
+  if (!bounds || ![bounds.x, bounds.y, bounds.width, bounds.height].every(Number.isFinite)) {
+    throw new Error('Invalid embedded browser bounds.')
+  }
+  const content = mainWindow.getContentBounds()
+  const x = Math.max(0, Math.min(Math.round(bounds.x), content.width))
+  const y = Math.max(0, Math.min(Math.round(bounds.y), content.height))
+  const width = Math.max(0, Math.min(Math.round(bounds.width), content.width - x))
+  const height = Math.max(0, Math.min(Math.round(bounds.height), content.height - y))
+  embeddedBrowserBounds = { x, y, width, height }
+  for (const [id, view] of embeddedBrowserViews) {
+    const visible = id === activeEmbeddedBrowserId && width > 0 && height > 0
+    view.setBounds(visible ? embeddedBrowserBounds : { x: 0, y: 0, width: 0, height: 0 })
+    view.setVisible(visible)
+  }
+}
+
+function ensureNativeBrowserPairing() {
+  const folder = path.join(getMonawHomeDir(), 'browser', 'extension')
+  const pairingPath = path.join(folder, 'pairing.json')
+  fs.mkdirSync(folder, { recursive: true })
+  let pairing = null
+  try { pairing = JSON.parse(fs.readFileSync(pairingPath, 'utf8')) } catch {}
+  if (!pairing || typeof pairing.token !== 'string' || pairing.token.length < 32) {
+    pairing = { protocol: 1, port: 8436, token: crypto.randomBytes(32).toString('base64url') }
+    const temporary = pairingPath + '.tmp'
+    fs.writeFileSync(temporary, JSON.stringify(pairing, null, 2), { encoding: 'utf8', mode: 0o600 })
+    fs.renameSync(temporary, pairingPath)
+  }
+  return pairingPath
+}
+
+function startEmbeddedBrowserBridge() {
+  if (process.env.AGENTOS_DISABLE_NATIVE_BROWSER === '1' || embeddedBrowserBridge) return
+  const pairingPath = ensureNativeBrowserPairing()
+  embeddedBrowserBridge = createEmbeddedBrowserBridge({
+    pairingPath,
+    portPath: path.join(getBackendRuntimeDir(), 'browser-native-port.json'),
+    getTabs: getEmbeddedBrowserTabs,
+    createTab: async active => {
+      const view = createEmbeddedBrowserTab({ active: active || embeddedBrowserViews.size === 0 })
+      return view.webContents
+    },
+    activateTab: activateEmbeddedBrowserTab,
+    closeTab: closeEmbeddedBrowserTab,
+  })
+  embeddedBrowserBridge.start()
+}
+
 function createWindow() {
   const appIconPath = getAppIconPath()
   if (process.platform === 'darwin' && appIconPath && app.dock) {
@@ -526,7 +779,7 @@ function createWindow() {
   const sendMaximized = () => mainWindow?.webContents.send('window:maximized', mainWindow.isMaximized())
   mainWindow.on('maximize', sendMaximized)
   mainWindow.on('unmaximize', sendMaximized)
-  mainWindow.on('closed', () => { mainWindow = null })
+  mainWindow.on('closed', () => { destroyEmbeddedBrowser(); mainWindow = null })
 }
 
 app.whenReady().then(async () => {
@@ -551,8 +804,10 @@ app.whenReady().then(async () => {
     return
   }
   if (!currentBackendLaunch().frozen) backendUvCommand = await pickBackendUv()
-  spawnBackend()
+  ensureNativeBrowserPairing()
   createWindow()
+  startEmbeddedBrowserBridge()
+  spawnBackend()
 
   const updatesEnabled = app.isPackaged && process.platform === 'win32'
   const updater = updatesEnabled ? require('electron-updater').autoUpdater : null
@@ -562,7 +817,7 @@ app.whenReady().then(async () => {
     publish: (state) => {
       if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('updates:state', state)
       if (state.status === 'ready' && Notification.isSupported()) {
-        const notice = new Notification({ title: 'Monaw update ready', body: `Version ${state.latestVersion} is ready. Open Settings > About to install it.` })
+        const notice = new Notification({ title: 'AgentOS-Next update ready', body: `Version ${state.latestVersion} is ready. Open Settings > About to install it.` })
         notice.on('click', () => { if (mainWindow && !mainWindow.isDestroyed()) { mainWindow.show(); mainWindow.focus() } })
         notice.show()
       }
@@ -594,6 +849,7 @@ app.on('window-all-closed', () => {
 
 app.on('before-quit', () => {
   appQuitting = true
+  embeddedBrowserBridge?.close()
   killBackend()
 })
 
@@ -721,6 +977,75 @@ async function applyStoredCredentialsToBackend() {
     }
   }
 }
+
+ipcMain.handle('browser:create', (event) => {
+  assertTrustedIpcSender(event)
+  createEmbeddedBrowser()
+  publishEmbeddedBrowserState()
+  return embeddedBrowserState
+})
+
+ipcMain.handle('browser:new-tab', async (event) => {
+  assertTrustedIpcSender(event)
+  const view = createEmbeddedBrowserTab({ active: true })
+  await view.webContents.loadURL('https://www.google.com')
+  publishEmbeddedBrowserState()
+  return embeddedBrowserState
+})
+
+ipcMain.handle('browser:activate-tab', (event, id) => {
+  assertTrustedIpcSender(event)
+  setActiveEmbeddedBrowserTab(id)
+  return embeddedBrowserState
+})
+
+ipcMain.handle('browser:close-tab', (event, id) => {
+  assertTrustedIpcSender(event)
+  destroyEmbeddedBrowserTab(id)
+  return embeddedBrowserState
+})
+
+ipcMain.handle('browser:bounds', (event, bounds) => {
+  assertTrustedIpcSender(event)
+  setEmbeddedBrowserBounds(bounds)
+  return true
+})
+
+ipcMain.handle('browser:navigate', async (event, value) => {
+  assertTrustedIpcSender(event)
+  const url = normalizeEmbeddedBrowserUrl(value)
+  const view = createEmbeddedBrowser()
+  await view.webContents.loadURL(url)
+  return true
+})
+
+ipcMain.handle('browser:back', (event) => {
+  assertTrustedIpcSender(event)
+  const contents = embeddedBrowserView?.webContents
+  if (contents?.navigationHistory?.canGoBack?.()) contents.navigationHistory.goBack()
+  else if (contents?.canGoBack()) contents.goBack()
+  return true
+})
+
+ipcMain.handle('browser:forward', (event) => {
+  assertTrustedIpcSender(event)
+  const contents = embeddedBrowserView?.webContents
+  if (contents?.navigationHistory?.canGoForward?.()) contents.navigationHistory.goForward()
+  else if (contents?.canGoForward()) contents.goForward()
+  return true
+})
+
+ipcMain.handle('browser:reload', (event) => {
+  assertTrustedIpcSender(event)
+  embeddedBrowserView?.webContents.reload()
+  return true
+})
+
+ipcMain.handle('browser:close', (event) => {
+  assertTrustedIpcSender(event)
+  destroyEmbeddedBrowser()
+  return true
+})
 
 ipcMain.handle('control:get-session', async (event) => {
   assertTrustedIpcSender(event)

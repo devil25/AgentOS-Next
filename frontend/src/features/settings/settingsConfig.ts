@@ -303,6 +303,7 @@ export function normalizeDraft(
       provider,
       model_name: modelName,
       reasoning_effort: reasoningEffort,
+      browser_provider_enabled: settings.llm.browser_provider_enabled ?? false,
       max_iterations_per_turn: clampInteger(settings.llm.max_iterations_per_turn, 0, 0, 500),
       max_turn_seconds: clampInteger(settings.llm.max_turn_seconds, 7200, 30, 14400),
       max_llm_call_seconds: clampInteger(settings.llm.max_llm_call_seconds, 600, 30, 1800),

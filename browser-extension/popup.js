@@ -1,7 +1,7 @@
 const LABELS = {
-  connected: 'Connected to Monaw',
+  connected: 'Connected to AgentOS-Next',
   connecting: 'Connecting…',
-  waiting: 'Waiting for Monaw',
+  waiting: 'Waiting for AgentOS-Next',
   unpaired: 'Not set up',
 };
 

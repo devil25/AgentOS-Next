@@ -1,8 +1,8 @@
 ---
 name: browser-use
-description: Browser automation in the user's own Chrome through the Monaw extension (pages, snapshots, clicking, typing, screenshots), plus read-only page fetching.
+description: Browser automation in the built-in AgentOS-Next Electron browser (tabs, snapshots, clicking, typing, screenshots), plus read-only page fetching; external Chrome companion is optional.
 display_name: Browser automation
-summary: Browse, inspect, and interact with websites using your own Chrome profile.
+summary: Browse, inspect, and interact with websites in the embedded browser.
 version: 1.2.0
 enabled_by_default: true
 always: true
@@ -12,7 +12,7 @@ tier: internal
 Use these tools for website fetching and browser automation tasks.
 
 Tools:
-- Interactive browsing uses the browser tools (`mcp__chrome-devtools__*`). They drive the user's own Chrome profile through the Monaw Chrome extension; the first call opens Chrome if needed. Never tell the user to configure debugging ports or launch Chrome manually. If a tool says the extension is not set up or not connected, pass that on to the user instead of retrying.
+- Interactive browsing uses the browser tools (`mcp__chrome-devtools__*`). In the desktop app they operate the built-in Electron browser through the native CDP bridge; the first call creates an embedded page if needed. Do not ask the user to install Chrome or configure an extension for normal browser tasks. The external Chrome companion is an optional alternate transport only when the native bridge is disabled or unavailable. Never tell the user to configure debugging ports or launch Chrome manually.
 - For read-only URL retrieval, extraction, or summarization, use `browser_fetch` instead of opening a tab. It is a plain HTTP fetch with no JavaScript. If it returns `status: "needs_browser_render"` (an empty, script-only, or bot-blocked page), open the URL with `mcp__chrome-devtools__new_page` or `navigate_page` and read it with `take_snapshot`.
 
 Workflow (`observe -> decide -> act -> verify`):

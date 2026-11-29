@@ -113,6 +113,8 @@ class LLMSettings(BaseModel):
     provider: ProviderId = "openai"
     model_name: str = DEFAULT_OPENAI_CHAT_MODEL
     reasoning_effort: Literal["none", "minimal", "low", "medium", "high", "xhigh", "max", "ultra"] = "medium"
+    # Use the signed-in ChatGPT browser tab instead of the configured API/account transport.
+    browser_provider_enabled: bool = False
     # Model calls per chat message; 0 is no limit. Unattended runs stop at 200.
     max_iterations_per_turn: int = Field(0, ge=0, le=500)
     max_turn_seconds: int = Field(7200, ge=30, le=14400)
@@ -808,6 +810,7 @@ def build_runtime_namespace(base_settings, agent_settings: AgentSettings):
             provider=agent_settings.llm.provider,
             model_name=agent_settings.llm.model_name,
             reasoning_effort=agent_settings.llm.reasoning_effort,
+            browser_provider_enabled=agent_settings.llm.browser_provider_enabled,
             max_iterations_per_turn=agent_settings.llm.max_iterations_per_turn,
             max_turn_seconds=agent_settings.llm.max_turn_seconds,
             max_llm_call_seconds=agent_settings.llm.max_llm_call_seconds,

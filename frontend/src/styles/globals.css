@@ -15,8 +15,12 @@
   --st-text: #f5f5f5;
   --st-text-muted: #d4d4d4;
   --st-text-faint: #b5b5b5;
-  /* White message text needs a darker green surface to reach 4.5:1 contrast. */
-  --st-accent: #4f7a2b;
+  /* Cyan is the AgentOS-Next interaction accent. */
+  --st-accent: #0284c7;
+  --st-accent-hover: #0369a1;
+  --st-accent-text: #7dd3fc;
+  --st-accent-soft: rgba(56, 189, 248, 0.14);
+  --st-accent-border: rgba(56, 189, 248, 0.34);
 }
 
 /* A circular context control with a transparent center and no outer tile. */
@@ -48,7 +52,7 @@ button.context-usage-ring:focus-visible {
   outline-offset: 3px;
 }
 
-/* Determinate green startup progress bar driven by real initialization milestones. */
+/* AgentOS-Next cyan startup progress bar driven by real initialization milestones. */
 .startup-progress {
   position: relative;
   inline-size: min(15rem, 72vw);
@@ -100,8 +104,7 @@ button.context-usage-ring:focus-visible {
 /* ============================================================================
    Design tokens
    ----------------------------------------------------------------------------
-   One neutral surface ramp for the whole app, with green reserved for accent
-   and state. Both themes define the same names, so component styles never need
+   One neutral surface ramp for the whole app, with cyan/blue reserved for the brand accent. Both themes define the same names, so component styles never need
    to know which theme is active.
    ========================================================================== */
 
@@ -114,14 +117,14 @@ button.context-usage-ring:focus-visible {
   }
 
   .theme-dark {
-    --st-bg: #262624;
-    --st-bg-nav: #1e1d1b;
+    --st-bg: #111c2e;
+    --st-bg-nav: #0b172a;
     /* Must match TITLE_BAR_OVERLAY.dark in electron/main.js. */
-    --st-appbar: #1a1917;
-    --st-surface: #2f2e2b;
-    --st-surface-hover: #37352f;
-    --st-surface-muted: #232220;
-    --st-surface-sunken: #1b1a18;
+    --st-appbar: #0b172a;
+    --st-surface: #17263b;
+    --st-surface-hover: #20334d;
+    --st-surface-muted: #132238;
+    --st-surface-sunken: #0e1a2c;
 
     --st-border: rgba(255, 255, 255, 0.08);
     --st-border-strong: rgba(255, 255, 255, 0.17);
@@ -130,11 +133,11 @@ button.context-usage-ring:focus-visible {
     --st-text-muted: #b2afa5;
     --st-text-faint: #86837b;
 
-    --st-accent: #648f36;
-    --st-accent-hover: #557c2c;
-    --st-accent-text: #a7d879;
-    --st-accent-soft: rgba(140, 200, 90, 0.14);
-    --st-accent-border: rgba(140, 200, 90, 0.34);
+    --st-accent: #0284c7;
+    --st-accent-hover: #0369a1;
+    --st-accent-text: #7dd3fc;
+    --st-accent-soft: rgba(56, 189, 248, 0.14);
+    --st-accent-border: rgba(56, 189, 248, 0.34);
     --st-on-accent: #ffffff;
 
     --st-ok: #83cc6d;
@@ -150,21 +153,21 @@ button.context-usage-ring:focus-visible {
     --st-danger-border: rgba(230, 105, 85, 0.32);
 
     --st-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
-    --st-focus: rgba(140, 200, 90, 0.4);
+    --st-focus: rgba(56, 189, 248, 0.4);
     --st-scrollbar: rgba(255, 255, 255, 0.08);
     --st-scrollbar-hover: rgba(255, 255, 255, 0.2);
     --st-scrollbar-active: rgba(255, 255, 255, 0.34);
   }
 
   .theme-light {
-    --st-bg: #faf9f5;
-    --st-bg-nav: #f0eee6;
+    --st-bg: #f8fbff;
+    --st-bg-nav: #edf5fc;
     /* Must match TITLE_BAR_OVERLAY.light in electron/main.js. */
-    --st-appbar: #ecebe3;
+    --st-appbar: #e0f2fe;
     --st-surface: #ffffff;
-    --st-surface-hover: #f4f2ea;
-    --st-surface-muted: #f4f2ea;
-    --st-surface-sunken: #f2f0e8;
+    --st-surface-hover: #eaf5fc;
+    --st-surface-muted: #eff8ff;
+    --st-surface-sunken: #eaf4fb;
 
     --st-border: rgba(30, 28, 24, 0.1);
     --st-border-strong: rgba(30, 28, 24, 0.2);
@@ -173,11 +176,11 @@ button.context-usage-ring:focus-visible {
     --st-text-muted: #5f5d56;
     --st-text-faint: #85827a;
 
-    --st-accent: #4f7a2b;
-    --st-accent-hover: #416523;
-    --st-accent-text: #3a5f1e;
-    --st-accent-soft: rgba(79, 122, 43, 0.11);
-    --st-accent-border: rgba(79, 122, 43, 0.3);
+    --st-accent: #0284c7;
+    --st-accent-hover: #0369a1;
+    --st-accent-text: #075985;
+    --st-accent-soft: rgba(2, 132, 199, 0.11);
+    --st-accent-border: rgba(2, 132, 199, 0.3);
     --st-on-accent: #ffffff;
 
     --st-ok: #2f6b1d;
@@ -193,7 +196,7 @@ button.context-usage-ring:focus-visible {
     --st-danger-border: rgba(180, 60, 40, 0.28);
 
     --st-shadow: 0 24px 56px rgba(40, 36, 28, 0.16);
-    --st-focus: rgba(79, 122, 43, 0.32);
+    --st-focus: rgba(2, 132, 199, 0.32);
     --st-scrollbar: rgba(30, 28, 24, 0.1);
     --st-scrollbar-hover: rgba(30, 28, 24, 0.22);
     --st-scrollbar-active: rgba(30, 28, 24, 0.36);

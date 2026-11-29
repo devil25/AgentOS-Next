@@ -770,7 +770,15 @@ class Journal:
         safe_summary = sanitize_evidence(input_summary)
         safe_evidence = sanitize_evidence(evidence)
         private_snapshot_ref = _private_text(snapshot_ref, name="snapshot_ref", max_length=4096)
-        if isinstance(tool_name, str) and tool_name in _SAFE_TOOL_NAMES:
+        if isinstance(tool_name, str) and (
+            tool_name in _SAFE_TOOL_NAMES
+            or (
+                tool_name.startswith("mcp__chrome-devtools__")
+                and is_safe_identifier(tool_name)
+            )
+        ):
+            # Preserve the bounded DevTools namespace so task-budget accounting
+            # can exclude browser transport operations without excluding user tools.
             safe_tool_name = tool_name
         elif tool_name is None and operation_kind in {"shell_command", "browser_action", "mcp_call", "tool_call", "undo"}:
             safe_tool_name = operation_kind
@@ -1683,6 +1691,130 @@ class Journal:
                 "evidence": _decode_json(row["evidence_json"]),
                 "snapshot_ref": str(row["snapshot_ref"]) if row["snapshot_ref"] else None,
             }
+
+    def reserve_tool_call_budget(
+        self,
+        run_id: str,
+        *,
+        reservation_id: str,
+        owner_instance_id: str,
+        attempt: int,
+        requested_calls: int,
+        max_tool_calls: int,
+        exclude_tool_prefix: str = "",
+    ) -> dict[str, int | bool]:
+        """Atomically reserve model-issued tool calls before they reach TurnLoop.
+
+        Reservations are cumulative and idempotent. The effective usage is the
+        maximum of reserved model calls and dispatched operation rows, because
+        dispatched calls are already represented by their reservation.
+        """
+        run_id = _required_id(run_id, name="run_id")
+        reservation_id = _required_id(reservation_id, name="reservation_id")
+        owner_instance_id = _required_id(owner_instance_id, name="owner_instance_id")
+        if isinstance(attempt, bool) or not isinstance(attempt, int) or attempt < 1:
+            raise ValueError("attempt must be a positive integer")
+        if isinstance(requested_calls, bool) or not isinstance(requested_calls, int) or requested_calls < 1:
+            raise ValueError("requested_calls must be a positive integer")
+        if isinstance(max_tool_calls, bool) or not isinstance(max_tool_calls, int) or max_tool_calls < 0:
+            raise ValueError("max_tool_calls must be a non-negative integer")
+        if not isinstance(exclude_tool_prefix, str):
+            raise ValueError("exclude_tool_prefix must be a string")
+
+        with self.db.transaction() as conn:
+            run = self._require_run(conn, run_id)
+            self._assert_owner(run, owner_instance_id, attempt)
+            if str(run["status"]) != "running":
+                raise InvalidTransitionError("tool budget reservations require a running Run")
+
+            existing = conn.execute(
+                "SELECT requested_calls FROM run_tool_budget_reservations WHERE run_id = ? AND reservation_id = ?",
+                (run_id, reservation_id),
+            ).fetchone()
+            if existing is not None:
+                if int(existing["requested_calls"]) != requested_calls:
+                    raise IdempotencyConflictError("tool budget reservation ID was reused with a different count")
+                reserved_row = conn.execute(
+                    """SELECT COALESCE(SUM(requested_calls), 0) AS reserved_calls,
+                              COALESCE(MIN(baseline_operation_count), 0) AS baseline_operation_count
+                       FROM run_tool_budget_reservations WHERE run_id = ?""",
+                    (run_id,),
+                ).fetchone()
+                if exclude_tool_prefix:
+                    operation_row = conn.execute(
+                        """SELECT COUNT(*) AS operation_count FROM run_operations
+                           WHERE run_id = ? AND substr(tool_name, 1, ?) != ?""",
+                        (run_id, len(exclude_tool_prefix), exclude_tool_prefix),
+                    ).fetchone()
+                else:
+                    operation_row = conn.execute(
+                        "SELECT COUNT(*) AS operation_count FROM run_operations WHERE run_id = ?",
+                        (run_id,),
+                    ).fetchone()
+                used = max(
+                    int(operation_row["operation_count"]),
+                    int(reserved_row["baseline_operation_count"]) + int(reserved_row["reserved_calls"]),
+                )
+                return {"allowed": True, "used": used, "reserved": int(existing["requested_calls"])}
+
+            if exclude_tool_prefix:
+                operation_row = conn.execute(
+                    """SELECT COUNT(*) AS operation_count FROM run_operations
+                       WHERE run_id = ? AND substr(tool_name, 1, ?) != ?""",
+                    (run_id, len(exclude_tool_prefix), exclude_tool_prefix),
+                ).fetchone()
+            else:
+                operation_row = conn.execute(
+                    "SELECT COUNT(*) AS operation_count FROM run_operations WHERE run_id = ?",
+                    (run_id,),
+                ).fetchone()
+            reserved_row = conn.execute(
+                """SELECT COALESCE(SUM(requested_calls), 0) AS reserved_calls,
+                          COALESCE(MIN(baseline_operation_count), 0) AS baseline_operation_count
+                   FROM run_tool_budget_reservations WHERE run_id = ?""",
+                (run_id,),
+            ).fetchone()
+            baseline = (
+                int(reserved_row["baseline_operation_count"])
+                if int(reserved_row["reserved_calls"]) > 0
+                else int(operation_row["operation_count"])
+            )
+            used = max(int(operation_row["operation_count"]), baseline + int(reserved_row["reserved_calls"]))
+            if used + requested_calls > max_tool_calls:
+                return {"allowed": False, "used": used, "reserved": 0}
+
+            conn.execute(
+                """INSERT INTO run_tool_budget_reservations
+                   (run_id, reservation_id, requested_calls, baseline_operation_count, created_at)
+                   VALUES (?, ?, ?, ?, ?)""",
+                (run_id, reservation_id, requested_calls, baseline, _timestamp()),
+            )
+            return {"allowed": True, "used": used + requested_calls, "reserved": requested_calls}
+
+    def count_operations(
+        self,
+        run_id: str,
+        *,
+        exclude_tool_prefix: str = "",
+    ) -> int:
+        """Count durable tool operations for a run, optionally excluding infrastructure tools."""
+        if not isinstance(exclude_tool_prefix, str):
+            raise ValueError("exclude_tool_prefix must be a string")
+        with self.db.transaction(immediate=False) as conn:
+            if conn.execute("SELECT 1 FROM agent_runs WHERE run_id = ?", (run_id,)).fetchone() is None:
+                raise RunNotFoundError(run_id)
+            if exclude_tool_prefix:
+                row = conn.execute(
+                    """SELECT COUNT(*) AS operation_count FROM run_operations
+                       WHERE run_id = ? AND substr(tool_name, 1, ?) != ?""",
+                    (run_id, len(exclude_tool_prefix), exclude_tool_prefix),
+                ).fetchone()
+            else:
+                row = conn.execute(
+                    "SELECT COUNT(*) AS operation_count FROM run_operations WHERE run_id = ?",
+                    (run_id,),
+                ).fetchone()
+            return int(row["operation_count"] if row is not None else 0)
 
     def list_operations(
         self,

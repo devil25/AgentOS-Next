@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import appLogo from '../assets/Logo.png'
+import appLogo from '../assets/agentos-mark.svg'
 
 /** Cover the incomplete chat UI until startup finishes, with an escape for slow launches. */
 export function StartupScreen({ status, progress, onRetry, onContinue }: {
@@ -18,12 +18,12 @@ export function StartupScreen({ status, progress, onRetry, onContinue }: {
 
   return (
     <main className="flex min-h-0 flex-1 flex-col items-center justify-center gap-5 px-6 pb-12 text-center">
-      <img src={appLogo} alt="Monaw" className="h-20 w-20 object-contain" draggable={false} />
+      <img src={appLogo} alt="AgentOS-Next" className="h-20 w-20 object-contain" draggable={false} />
       <div className="w-[min(15rem,72vw)]">
         <div
           className="startup-progress"
           role="progressbar"
-          aria-label="Loading Monaw"
+          aria-label="Loading AgentOS-Next"
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={percent}

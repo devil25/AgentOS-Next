@@ -16,8 +16,8 @@ from app.agent.permission_actions import ActionType
 from app.agent.settings_store import MCPServerConfig
 
 # The built-in browser server. It keeps the chrome-devtools name (and the tool
-# names below) so permissions, the stall guard and the UI stay unchanged; it is
-# served by the Monaw Chrome extension (app/skills/browser_use/extension).
+# names below) so permissions, the stall guard and the UI stay unchanged. Its
+# WebSocket transport accepts the native Electron browser and companion fallback.
 CHROME_DEVTOOLS_SERVER = "chrome-devtools"
 # Built-in server name -> the skill its tools belong to.
 BUILTIN_SERVER_SKILLS = {CHROME_DEVTOOLS_SERVER: "browser-use"}
@@ -94,23 +94,25 @@ _BACKEND_DIR = Path(__file__).resolve().parents[3]
 def builtin_mcp_servers(settings: Any = None) -> list[MCPServerConfig]:
     if os.environ.get(DISABLE_ENV) == "1":
         return []
-    from app.skills.browser_use.extension.common import DEFAULT_PORT, PORT_ENV
+    from app.skills.browser_use.extension.common import DEFAULT_PORT, PORT_ENV, write_native_port
 
     browser = getattr(settings, "browser", None)
     if browser is None:
         from app.agent.settings_store import load_agent_settings
 
         browser = load_agent_settings().browser
+    extension_port = int(getattr(browser, "extension_port", DEFAULT_PORT) or DEFAULT_PORT)
+    write_native_port(extension_port)
     return [
         MCPServerConfig(
             name=CHROME_DEVTOOLS_SERVER,
             command=sys.executable,
             args=["-m", EXTENSION_SERVER_MODULE],
             cwd=str(_BACKEND_DIR),
-            env={PORT_ENV: str(int(getattr(browser, "extension_port", DEFAULT_PORT) or DEFAULT_PORT))},
+            env={PORT_ENV: str(extension_port)},
             startup_timeout_ms=30000,
             call_timeout_ms=90000,
-            description="Your Chrome, through the Monaw extension: page snapshots, clicks, typing, dialogs, uploads and screenshots.",
+            description="AgentOS-Next embedded browser: page snapshots, verified interactions, dialogs, uploads and screenshots.",
         )
     ]
 
