@@ -44,7 +44,7 @@ def test_fresh_database_has_no_sqlite_memory_tables(tmp_path):
     assert "conversation_compactions" in tables
     # Memory lives in markdown files; no memory table survives the migrations.
     assert not {name for name in tables if name.startswith("memor")}
-    assert versions == list(range(5, 34))
+    assert versions == [*range(5, 31), 35, 36, 37]
     assert {"connector_accounts", "composio_configuration", "composio_auth_configs"}.issubset(tables)
     assert "task_progress" in tables
     assert {
@@ -113,3 +113,43 @@ def test_failed_migration_rolls_back_schema_rebuild_and_can_be_retried(tmp_path)
         assert conn.execute("SELECT value FROM original").fetchone()[0] == "kept"
     finally:
         conn.close()
+
+def test_legacy_migration_numbers_do_not_skip_connector_schema(tmp_path):
+    conn = sqlite3.connect(tmp_path / "legacy-agent.db")
+    conn.execute(
+        "CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, name TEXT NOT NULL, applied_at TEXT NOT NULL)"
+    )
+    for version, name in (
+        (31, "web_chat_run_context"),
+        (32, "web_chat_action_ids"),
+        (33, "conversation_trash"),
+        (34, "web_chat_handoff_ledger"),
+    ):
+        conn.execute(
+            "INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)",
+            (version, name, "2026-11-29T00:00:00+00:00"),
+        )
+
+    try:
+        applied = apply_migrations(conn)
+        tables = {
+            row[0] for row in conn.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'table'"
+            )
+        }
+        assert applied == [*range(5, 31), 35, 36, 37]
+        assert {
+            "connector_accounts",
+            "composio_configuration",
+            "composio_auth_configs",
+            "run_tool_budget_reservations",
+        }.issubset(tables)
+        recorded = dict(conn.execute("SELECT version, name FROM schema_migrations"))
+        assert recorded[31] == "web_chat_run_context"
+        assert recorded[34] == "web_chat_handoff_ledger"
+        assert recorded[35] == "connector_accounts"
+        assert recorded[36] == "composio_configuration"
+        assert recorded[37] == "provider_tool_budget_reservations"
+    finally:
+        conn.close()
+
