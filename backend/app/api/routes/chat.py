@@ -24,6 +24,13 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
+def _apply_provider_route(runtime_settings, provider_route: str):
+    """Apply a website route to this request's runtime copy, never saved settings."""
+    if provider_route == "chatgpt":
+        runtime_settings.llm.browser_provider_enabled = True
+    return runtime_settings
+
+
 def _message_with_attachments(req: ChatRequest) -> str:
     message = (req.message or "").strip()
     if not req.attachments:
@@ -114,7 +121,9 @@ async def chat(req: ChatRequest, request: Request):
         # switching chats only stops the viewing, and POST /chat/stop ends it.
         try:
             inbox.stream.publish("turn_started", {"run_id": inbox.run_id, "conversation_id": conv_id})
-            merged = build_runtime_namespace(settings, load_agent_settings(settings))
+            merged = _apply_provider_route(
+                build_runtime_namespace(settings, load_agent_settings(settings)), req.provider_route
+            )
             from app.agent.runtime import run_agent_stream
 
             async for event_dict in run_agent_stream(
@@ -152,6 +161,12 @@ async def chat(req: ChatRequest, request: Request):
                 data={"error_type": type(e).__name__, "error_msg": str(e)[:300]},
             )
             logger.exception("Chat turn failed")
+            # The browser client requires a terminal SSE event. Previously this
+            # exception was only logged, so the stream closed silently and the
+            # UI could report only the generic "connection ended" message.
+            error_code = str(getattr(e, "code", "") or "chat_run_failed")
+            error_message = str(e).strip()[:1000] or "The task failed before completion."
+            inbox.stream.publish("error", {"code": error_code, "message": error_message})
         finally:
             unregister_steering(inbox)
             inbox.stream.close()
@@ -249,7 +264,9 @@ async def create_chat_job(req: ChatRequest, request: Request):
     """Start a detached background job. Returns job_id immediately."""
     conv_id = req.conversation_id or str(uuid.uuid4())
     message = _message_with_attachments(req)
-    merged = build_runtime_namespace(settings, load_agent_settings(settings))
+    merged = _apply_provider_route(
+        build_runtime_namespace(settings, load_agent_settings(settings)), req.provider_route
+    )
     control_session_id = request.state.control_session.session_id
     owner_principal_id = request.state.control_session.profile_id or control_session_id
     runtime_attachments = _runtime_attachments(

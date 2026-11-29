@@ -332,6 +332,7 @@ export function useChat(conversationId: string | null) {
       workspaceDir?: string,
       // Watch this turn that is already running (a chat reopened mid-turn) instead of starting one.
       follow?: ChatRun,
+      providerRoute: 'configured' | 'chatgpt' = 'configured',
     ) => {
       if (!text.trim() || isStreaming) return
       steeringTargetRef.current = null
@@ -832,6 +833,7 @@ export function useChat(conversationId: string | null) {
             contentRevision: (m.contentRevision ?? 0) + 1,
           }))
         },
+        providerRoute,
       )
 
       abortRef.current = abort

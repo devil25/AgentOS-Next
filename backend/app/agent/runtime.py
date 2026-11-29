@@ -386,6 +386,7 @@ def _settings_cache_key(settings) -> str:
         str(getattr(llm_settings, "max_turn_seconds", "")),
         str(getattr(llm_settings, "max_llm_call_seconds", "")),
         str(getattr(llm_settings, "max_tokens_per_turn", "")),
+        str(bool(getattr(llm_settings, "browser_provider_enabled", False))),
         _key_fingerprint(getattr(settings, "google_api_key", "") or ""),
         _key_fingerprint(provider_key or ""),
     ]

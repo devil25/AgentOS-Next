@@ -24,6 +24,7 @@ def _runtime_settings(
     communication_style: str = "",
     max_iterations_per_turn: int = 40,
     google_api_key: str = "",
+    browser_provider_enabled: bool = False,
 ) -> SimpleNamespace:
     return SimpleNamespace(
         model_provider=provider,
@@ -36,6 +37,7 @@ def _runtime_settings(
             max_iterations_per_turn=max_iterations_per_turn,
             max_turn_seconds=1800,
             max_llm_call_seconds=300,
+            browser_provider_enabled=browser_provider_enabled,
         ),
         mcp=SimpleNamespace(enabled=True, servers=[]),
         browser=SimpleNamespace(),
@@ -265,3 +267,10 @@ def test_google_api_key_is_part_of_runtime_cache_key():
     second = _settings_cache_key(_runtime_settings(google_api_key="google-key"))
 
     assert first != second
+
+
+def test_browser_provider_route_is_part_of_runtime_cache_key():
+    configured = _settings_cache_key(_runtime_settings(browser_provider_enabled=False))
+    website = _settings_cache_key(_runtime_settings(browser_provider_enabled=True))
+
+    assert configured != website
