@@ -114,30 +114,42 @@ def test_failed_migration_rolls_back_schema_rebuild_and_can_be_retried(tmp_path)
     finally:
         conn.close()
 
+
 def test_legacy_migration_numbers_do_not_skip_connector_schema(tmp_path):
-    conn = sqlite3.connect(tmp_path / "legacy-agent.db")
-    conn.execute(
-        "CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, name TEXT NOT NULL, applied_at TEXT NOT NULL)"
-    )
-    for version, name in (
-        (31, "web_chat_run_context"),
-        (32, "web_chat_action_ids"),
-        (33, "conversation_trash"),
-        (34, "web_chat_handoff_ledger"),
-    ):
-        conn.execute(
-            "INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)",
-            (version, name, "2026-11-29T00:00:00+00:00"),
-        )
+    # Start from a genuinely initialized schema so older migrations have the
+    # tables they expect (for example, conversations). Then emulate a legacy
+    # database whose migration ledger used 31-34 for unrelated web-chat work.
+    db = Database(tmp_path / "legacy-agent.db")
+    db.init_db()
+    conn = db.conn
 
     try:
+        # Rewind only the connector migrations so the test can verify that
+        # their new, collision-free versions are applied again.
+        conn.execute("DROP TABLE run_tool_budget_reservations")
+        conn.execute("DROP TABLE composio_auth_configs")
+        conn.execute("DROP TABLE composio_configuration")
+        conn.execute("DROP TABLE connector_accounts")
+        conn.execute("DELETE FROM schema_migrations WHERE version IN (35, 36, 37)")
+
+        for version, name in (
+            (31, "web_chat_run_context"),
+            (32, "web_chat_action_ids"),
+            (33, "conversation_trash"),
+            (34, "web_chat_handoff_ledger"),
+        ):
+            conn.execute(
+                "INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)",
+                (version, name, "2026-11-29T00:00:00+00:00"),
+            )
+
         applied = apply_migrations(conn)
         tables = {
             row[0] for row in conn.execute(
                 "SELECT name FROM sqlite_master WHERE type = 'table'"
             )
         }
-        assert applied == [*range(5, 31), 35, 36, 37]
+        assert applied == [35, 36, 37]
         assert {
             "connector_accounts",
             "composio_configuration",
@@ -151,5 +163,4 @@ def test_legacy_migration_numbers_do_not_skip_connector_schema(tmp_path):
         assert recorded[36] == "composio_configuration"
         assert recorded[37] == "provider_tool_budget_reservations"
     finally:
-        conn.close()
-
+        db.close()
