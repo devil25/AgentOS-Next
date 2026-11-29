@@ -24,6 +24,7 @@ TEST_GROUPS = {
         "test_file_mutations_api.py",
         "test_git_changes.py",
         "test_profile_attachment_api.py",
+        "test_chat_provider_route_schema.py",
         "test_runs_api.py",
     },
     "runtime": {

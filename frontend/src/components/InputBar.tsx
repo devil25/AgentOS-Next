@@ -137,7 +137,9 @@ interface Props {
   workspaceDir?: string
   workspaceIsDefault?: boolean
   onWorkspaceChange?: (path: string) => Promise<void>
-  onSend: (text: string, attachments?: UploadedAttachment[]) => void
+  onSend: (text: string, attachments?: UploadedAttachment[], providerRoute?: 'configured' | 'chatgpt') => void
+  providerRoute?: 'configured' | 'chatgpt'
+  onProviderRouteChange?: (route: 'configured' | 'chatgpt') => void
   onSteer?: (text: string, attachments?: UploadedAttachment[]) => Promise<void>
   steeringConversationId?: string | null
   queued?: QueuedMessage[]
@@ -173,6 +175,8 @@ export function InputBar({
   workspaceIsDefault,
   onWorkspaceChange,
   onSend,
+  providerRoute = 'configured',
+  onProviderRouteChange,
   onSteer,
   steeringConversationId,
   queued = [],
@@ -234,8 +238,8 @@ export function InputBar({
   const voiceNextTranscriptIndexRef = useRef(0)
   const voiceTranscriptQueueRef = useRef<Map<number, string>>(new Map())
   const voiceStopRequestedRef = useRef(false)
-  const selectedModelAvailable = !modelCatalogLoading
-    && modelOptions.providers.find((connection) => connection.id === modelSelection.provider)?.available !== false
+  const selectedModelAvailable = providerRoute === 'chatgpt' || (!modelCatalogLoading
+    && modelOptions.providers.find((connection) => connection.id === modelSelection.provider)?.available !== false)
   const settingsSaving = modelSelectionDisabled || approvalModeDisabled
   const canSteer = Boolean(isStreaming && onSteer && steeringConversationId)
   const canQueue = Boolean(isStreaming && onQueue)
@@ -315,6 +319,10 @@ export function InputBar({
     const message = trimmed || (selectedFiles.length ? 'Please review the attached file(s).' : '')
     const queueing = queue && canQueue
     if (!message || !selectedModelAvailable || settingsSaving || (isStreaming && !canSteer && !queueing) || disabled || uploading || recording || transcribing) return
+    if (providerRoute === 'chatgpt' && selectedFiles.length > 0) {
+      setUploadError('ChatGPT website mode currently supports text-only tasks. Remove attachments or switch to the configured model route.')
+      return
+    }
     setUploadError('')
     setUploading(true)
     try {
@@ -323,6 +331,7 @@ export function InputBar({
         : []
       if (queueing && onQueue) onQueue(message, attachments)
       else if (isStreaming && onSteer) await onSteer(message, attachments)
+      else if (providerRoute === 'chatgpt') onSend(message, attachments, 'chatgpt')
       else onSend(message, attachments)
       setValue('')
       setSelectedFiles([])
@@ -358,7 +367,8 @@ export function InputBar({
       return
     }
     if (!selectedModelAvailable) return
-    onSend(command, [])
+    if (providerRoute === 'chatgpt') onSend(command, [], 'chatgpt')
+    else onSend(command, [])
     setValue('')
     setSelectedFiles([])
     if (fileInputRef.current) fileInputRef.current.value = ''
@@ -846,8 +856,28 @@ export function InputBar({
             <div className="flex min-w-0 items-center justify-end gap-2">
               {!recording && (
                 <>
-                  <ModelPicker value={modelSelection} catalog={modelOptions} onChange={onModelSelectionChange}
-                    disabled={modelSelectionDisabled} loading={modelCatalogLoading} onRetry={onRetryModelCatalog} compact />
+                  {onProviderRouteChange && (
+                    <select
+                      aria-label="AI website"
+                      value={providerRoute}
+                      onChange={(event) => onProviderRouteChange(event.target.value as 'configured' | 'chatgpt')}
+                      disabled={isStreaming || disabled}
+                      title="Choose where this task is sent"
+                      className="h-7 max-w-[132px] rounded-lg border border-white/[0.08] bg-white/[0.03] px-2 text-[11px] text-neutral-300 outline-none focus:border-accent/50 disabled:opacity-50"
+                    >
+                      <option value="configured">Saved route</option>
+                      <option value="chatgpt">ChatGPT website</option>
+                      <optgroup label="Not verified for AgentOS tasks">
+                        <option value="deepseek" disabled>DeepSeek — not verified</option>
+                        <option value="gemini" disabled>Gemini — not verified</option>
+                        <option value="zai" disabled>Z.ai — not verified</option>
+                      </optgroup>
+                    </select>
+                  )}
+                  {providerRoute === 'configured' && (
+                    <ModelPicker value={modelSelection} catalog={modelOptions} onChange={onModelSelectionChange}
+                      disabled={modelSelectionDisabled} loading={modelCatalogLoading} onRetry={onRetryModelCatalog} compact />
+                  )}
                 </>
               )}
 
@@ -910,6 +940,7 @@ export function InputBar({
               </button>
             </div>
           </div>
+          {providerRoute === 'chatgpt' && !isStreaming && <div className="px-3 pb-2 text-[11px] text-neutral-500">Sign in to ChatGPT in the embedded browser before sending. Website mode currently accepts text-only tasks.</div>}
           {modelSelectionError && <div role="alert" className="px-3 pb-2 text-[11px] text-red-300">{modelSelectionError}</div>}
           {runControlError && <div role="alert" className="px-3 pb-2 text-[11px] text-red-300">{runControlError}</div>}
         </div>

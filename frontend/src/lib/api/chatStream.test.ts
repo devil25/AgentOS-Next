@@ -40,7 +40,22 @@ describe('chat stream completion', () => {
       undefined, undefined, undefined, undefined, undefined, 'C:\\Projects\\demo')
     await vi.waitFor(() => expect(onDone).toHaveBeenCalled())
     expect(JSON.parse(String(vi.mocked(apiFetch).mock.calls[0][1]?.body))).toEqual({
-      message: 'Hello', conversation_id: null, attachments: [], workspace_dir: 'C:\\Projects\\demo',
+      message: 'Hello', conversation_id: null, attachments: [], workspace_dir: 'C:\\Projects\\demo', provider_route: 'configured',
+    })
+  })
+
+  it('sends an explicit ChatGPT website route without changing the model selection', async () => {
+    vi.mocked(apiFetch).mockResolvedValue(new Response('event: done\ndata: {"status":"complete"}\n\n'))
+    const onDone = vi.fn()
+    const args: Parameters<typeof chatStream> = [
+      'Use the embedded website', null, [], vi.fn(), vi.fn(), vi.fn(), onDone, vi.fn(),
+    ]
+    args[29] = 'chatgpt'
+    chatStream(...args)
+    await vi.waitFor(() => expect(onDone).toHaveBeenCalled())
+    expect(JSON.parse(String(vi.mocked(apiFetch).mock.calls[0][1]?.body))).toMatchObject({
+      message: 'Use the embedded website',
+      provider_route: 'chatgpt',
     })
   })
 

@@ -40,6 +40,16 @@ import type { AgentSettings, Conversation, ScheduledTask, UploadedAttachment } f
 
 type ApprovalMode = AgentSettings['permissions']['mode']
 type ThemeMode = 'dark' | 'light'
+type ProviderRoute = 'configured' | 'chatgpt'
+const PROVIDER_ROUTE_STORAGE_KEY = 'agentos.composerProviderRoute'
+
+function initialProviderRoute(): ProviderRoute {
+  try {
+    return window.localStorage.getItem(PROVIDER_ROUTE_STORAGE_KEY) === 'chatgpt' ? 'chatgpt' : 'configured'
+  } catch {
+    return 'configured'
+  }
+}
 type ModelSelection = Pick<AgentSettings['llm'], 'provider' | 'model_name' | 'reasoning_effort'>
 
 const THEME_STORAGE_KEY = 'agent_theme'
@@ -103,6 +113,7 @@ function sameScheduledTasks(a: ScheduledTask[], b: ScheduledTask[]): boolean {
 export default function App() {
   const [conversations, setConversations] = useState<Conversation[]>([])
   const [activeConvId, setActiveConvId] = useState<string | null>(null)
+  const [providerRoute, setProviderRoute] = useState<ProviderRoute>(initialProviderRoute)
   const [draftWorkspaceDir, setDraftWorkspaceDir] = useState('')
   const [savingWorkspace, setSavingWorkspace] = useState(false)
   const workspaceGenerationRef = useRef(0)
@@ -165,6 +176,9 @@ export default function App() {
     clearMessages,
   } = useChat(activeConvId)
   const runController = useRunController(activeConvId)
+  useEffect(() => {
+    try { window.localStorage.setItem(PROVIDER_ROUTE_STORAGE_KEY, providerRoute) } catch { /* preference storage is optional */ }
+  }, [providerRoute])
   const resumedRunMessageRefresh = useRef<string | null>(null)
   const streamingRunId = isStreaming
     ? [...messages].reverse().find((message) => message.role === 'assistant' && message.streaming)?.runId ?? null
@@ -515,7 +529,7 @@ export default function App() {
     }
   }
 
-  const handleSend = (text: string, attachments: UploadedAttachment[] = []) => {
+  const handleSend = (text: string, attachments: UploadedAttachment[] = [], route: ProviderRoute = providerRoute) => {
     if (savingWorkspace) return
     const generation = workspaceGenerationRef.current
     sendMessage(text, attachments, (newConvId) => {
@@ -524,7 +538,7 @@ export default function App() {
       activeConvIdRef.current = newConvId
       setActiveConvId(newConvId)
       loadConversations()
-    }, activeConvId ? undefined : draftWorkspaceDir || undefined)
+    }, activeConvId ? undefined : draftWorkspaceDir || undefined, undefined, route)
   }
 
   // A new chat gets its id from the server while its first reply runs.
@@ -794,6 +808,8 @@ export default function App() {
               workspaceIsDefault={activeConvId ? activeConversation?.workspace_is_default : !draftWorkspaceDir}
               onWorkspaceChange={activeConvId ? undefined : handleWorkspaceChange}
               onSend={handleSend}
+              providerRoute={providerRoute}
+              onProviderRouteChange={setProviderRoute}
               onSteer={steerMessage}
               steeringConversationId={steeringConversationId}
               queued={chatQueue}
