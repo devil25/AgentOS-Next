@@ -170,6 +170,41 @@ async def test_browser_model_client_converts_envelope_into_native_llm_tool_calls
 
 
 @pytest.mark.asyncio
+async def test_browser_model_client_compacts_initial_history_before_provider_submission(monkeypatch):
+    from app.skills.browser_use.provider_agent_loop import ProviderBrowserModelClient
+    from app.skills.browser_use.provider_response import ProviderEnvelope
+
+    class Session:
+        def __init__(self, invoke):
+            self.task_text = ""
+
+        async def request_envelope(self, task_text, tools, **kwargs):
+            self.task_text = task_text
+            return SimpleNamespace(
+                observation=SimpleNamespace(status="response_complete", failure_code=""),
+                envelope=ProviderEnvelope(kind="final", content="Ready."),
+            )
+
+    monkeypatch.setattr("app.skills.browser_use.provider_agent_loop.ProviderWebSession", Session)
+    client = ProviderBrowserModelClient(
+        base_client=SimpleNamespace(provider="codex"),
+        tool_runner=SimpleNamespace(invoke_provider_browser_tool=lambda name, args: "ok"),
+    )
+    messages = [{"role": "user", "content": "Original task must survive compaction."}]
+    messages.extend(
+        {"role": "tool", "tool_call_id": f"call-{index}", "content": "large tool result " * 1200}
+        for index in range(8)
+    )
+
+    response = await client.chat_with_tools(messages, [], system_prompt="Keep the task safe.")
+
+    assert response.content == "Ready."
+    assert len(client._session.task_text) <= 10_000
+    assert "Original task must survive compaction." in client._session.task_text
+    assert "Keep the task safe." in client._session.task_text
+
+
+@pytest.mark.asyncio
 async def test_browser_model_client_returns_final_answer_and_streams_it(monkeypatch):
     from app.skills.browser_use.provider_agent_loop import ProviderBrowserModelClient
     from app.skills.browser_use.provider_response import ProviderEnvelope
