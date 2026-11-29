@@ -49,7 +49,7 @@ _INTERACTIVE_AX_ROLES = {
 
 # Keep substantial headroom below the browser MCP bridge's scalar and total
 # argument limits. This check runs before the composer is mutated.
-MAX_PROVIDER_PROMPT_CHARS = 12_000
+MAX_PROVIDER_PROMPT_CHARS = 15_000
 MAX_PROVIDER_PROMPT_BYTES = 48 * 1024
 
 _SCHEMA_KEYS = {
