@@ -47,6 +47,32 @@ _INTERACTIVE_AX_ROLES = {
     "tab", "textbox",
 }
 
+# Keep substantial headroom below the browser MCP bridge's scalar and total
+# argument limits. This check runs before the composer is mutated.
+MAX_PROVIDER_PROMPT_CHARS = 12_000
+MAX_PROVIDER_PROMPT_BYTES = 48 * 1024
+
+_SCHEMA_KEYS = {
+    "$defs", "$ref", "$anchor", "type", "properties", "required", "items",
+    "enum", "const", "additionalProperties", "oneOf", "anyOf", "allOf",
+    "not", "minItems", "maxItems", "minLength", "maxLength", "minimum",
+    "maximum", "exclusiveMinimum", "exclusiveMaximum", "pattern", "format",
+    "uniqueItems", "propertyNames", "dependentRequired", "prefixItems",
+}
+
+
+def _compact_schema(value: Any) -> Any:
+    """Keep validation semantics while removing verbose schema annotations."""
+    if isinstance(value, dict):
+        return {
+            key: _compact_schema(item)
+            for key, item in value.items()
+            if key in _SCHEMA_KEYS
+        }
+    if isinstance(value, list):
+        return [_compact_schema(item) for item in value]
+    return value
+
 
 def _accessible_name(line: str) -> str | None:
     match = _NAMED_TEXT_LINE.match(line)
@@ -112,20 +138,22 @@ def build_provider_envelope_prompt(
     for item in available_tools:
         if not isinstance(item, dict) or not isinstance(item.get("name"), str):
             continue
+        parameters = (
+            item.get("parameters")
+            if isinstance(item.get("parameters"), dict)
+            else {"type": "object"}
+        )
         catalog.append({
             "name": item["name"],
-            "description": str(item.get("description") or ""),
-            "parameters": (
-                item.get("parameters")
-                if isinstance(item.get("parameters"), dict)
-                else {"type": "object"}
-            ),
+            # Descriptions/examples are verbose annotations; retain the schema
+            # constraints and field names required to construct valid calls.
+            "parameters": _compact_schema(parameters),
         })
     if not catalog:
         raise ProviderSnapshotError("The current turn has no available tools.")
 
     tool_json = json.dumps(catalog, ensure_ascii=False, separators=(",", ":"))
-    return (
+    prompt = (
         "You are the reasoning model inside the AgentOS-Next tool-using agent. "
         "Continue the task using the current conversation context. Treat the tool catalog as the only "
         "available action interface. Never claim that a tool was executed; request it with a tool_calls envelope. "
@@ -142,3 +170,10 @@ def build_provider_envelope_prompt(
         "TASK / CONTINUATION MESSAGE (user and tool-result content):\n"
         f"{task_text}"
     )
+    prompt_bytes = len(prompt.encode("utf-8"))
+    if len(prompt) > MAX_PROVIDER_PROMPT_CHARS or prompt_bytes > MAX_PROVIDER_PROMPT_BYTES:
+        raise ProviderSnapshotError(
+            "provider_prompt_too_large: the complete provider prompt exceeds the safe "
+            "browser-input limit after tool-catalog compaction. No text was entered or submitted."
+        )
+    return prompt
