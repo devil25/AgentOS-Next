@@ -61,14 +61,18 @@ _SCHEMA_KEYS = {
 }
 
 
-def _compact_schema(value: Any) -> Any:
-    """Keep validation semantics while removing verbose schema annotations."""
+def _compact_schema(value: Any, *, preserve_mapping_keys: bool = False) -> Any:
+    """Keep validation semantics and property names while removing annotations."""
     if isinstance(value, dict):
-        return {
-            key: _compact_schema(item)
-            for key, item in value.items()
-            if key in _SCHEMA_KEYS
-        }
+        result = {}
+        for key, item in value.items():
+            if preserve_mapping_keys:
+                result[key] = _compact_schema(item)
+            elif key in {"properties", "$defs", "definitions", "dependentSchemas"}:
+                result[key] = _compact_schema(item, preserve_mapping_keys=True)
+            elif key in _SCHEMA_KEYS:
+                result[key] = _compact_schema(item)
+        return result
     if isinstance(value, list):
         return [_compact_schema(item) for item in value]
     return value
