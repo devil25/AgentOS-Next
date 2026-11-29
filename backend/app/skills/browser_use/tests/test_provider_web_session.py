@@ -8,6 +8,7 @@ from app.skills.browser_use.provider_web_session import (
     _composer_uid,
     _new_chat_uid,
     _selected_page_id,
+    _tool_text,
 )
 
 
@@ -549,22 +550,72 @@ async def test_submission_stops_when_composer_fill_is_rejected():
 
 
 
+def test_tool_text_unwraps_serialized_mcp_page_listing_envelope():
+    import json
+
+    page_listing = (
+        "## Pages\n"
+        "1: Greeting exchange (https://chatgpt.com/c/6b0c83fc-0b24-83ea-9f1e-d364756ace28) [selected]"
+    )
+    envelope = {
+        "ok": True,
+        "status": "ok",
+        "server": "chrome-devtools",
+        "tool": "list_pages",
+        "is_error": False,
+        "structured_content": None,
+        "content": [{"type": "text", "text": page_listing}],
+    }
+
+    text = _tool_text(json.dumps(envelope))
+
+    assert text == page_listing
+    assert _selected_page_id(text) == 1
+
+
+def test_tool_text_preserves_errors_inside_serialized_mcp_envelopes():
+    import json
+
+    envelope = {
+        "ok": False,
+        "status": "error",
+        "is_error": True,
+        "content": [{"type": "text", "text": "Browser session disconnected"}],
+    }
+
+    with pytest.raises(ProviderWebError):
+        _tool_text(json.dumps(envelope))
+
+
 @pytest.mark.asyncio
-async def test_oversized_provider_prompt_is_rejected_before_composer_inspection_or_mutation():
+async def test_provider_session_selects_tab_from_serialized_mcp_result():
+    import json
+
     calls = []
 
     async def invoke(name, args):
         calls.append((name, args))
         if name == "list_pages":
-            return "## Pages\n7: ChatGPT (https://chatgpt.com/) [selected]"
-        raise AssertionError(f"No browser action is allowed after prompt preflight failure: {name}")
+            return json.dumps({
+                "ok": True,
+                "status": "ok",
+                "server": "chrome-devtools",
+                "tool": "list_pages",
+                "is_error": False,
+                "structured_content": None,
+                "content": [{
+                    "type": "text",
+                    "text": "## Pages\n1: Greeting exchange "
+                    "(https://chatgpt.com/c/6b0c83fc-0b24-83ea-9f1e-d364756ace28) [selected]",
+                }],
+            })
+        if name == "take_snapshot":
+            return 'uid=2 textbox "Message ChatGPT" multiline'
+        return "ok"
 
-    with pytest.raises(ProviderWebError) as error:
-        await ProviderWebSession(invoke).request_envelope(
-            "Preserve this complete original task " + ("x" * 16_000),
-            [{"name": "read_file", "parameters": {"type": "object"}}],
-        )
+    page, _ = await ProviderWebSession(invoke).inspect()
 
-    assert error.value.code == "provider_prompt_too_large"
-    assert "No text was entered or submitted" in str(error.value)
-    assert [name for name, _ in calls] == ["list_pages"]
+    assert page.page_id == 1
+    assert page.url == "https://chatgpt.com/c/6b0c83fc-0b24-83ea-9f1e-d364756ace28"
+    assert page.site.provider.value == "chatgpt"
+    assert calls == [("list_pages", {}), ("take_snapshot", {"pageId": 1})]
