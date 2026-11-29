@@ -556,7 +556,7 @@ async def test_oversized_provider_prompt_is_rejected_before_composer_inspection_
     async def invoke(name, args):
         calls.append((name, args))
         if name == "list_pages":
-            return "## Pages\\n7: ChatGPT (https://chatgpt.com/) [selected]"
+            return "## Pages\n7: ChatGPT (https://chatgpt.com/) [selected]"
         raise AssertionError(f"No browser action is allowed after prompt preflight failure: {name}")
 
     with pytest.raises(ProviderWebError) as error:
