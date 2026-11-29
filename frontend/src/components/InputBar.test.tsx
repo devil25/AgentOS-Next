@@ -98,6 +98,20 @@ describe('InputBar model picker', () => {
     expect(onSend).toHaveBeenCalledTimes(1)
   })
 
+  it('allows ChatGPT website tasks without a configured API model', async () => {
+    const onSend = vi.fn()
+    const onProviderRouteChange = vi.fn()
+    render(<InputBar onSend={onSend} onProviderRouteChange={onProviderRouteChange}
+      providerRoute="chatgpt" onStop={vi.fn()} isStreaming={false} conversationId={null}
+      modelOptions={{ providers: [] }} modelCatalogLoading contextRefreshKey={0} approvalMode="default"
+      onApprovalModeChange={vi.fn()} onModelSelectionChange={vi.fn()}
+      modelSelection={{ provider: 'openai', model_name: 'gpt-6-luna', reasoning_effort: 'medium' }} />)
+    fireEvent.change(screen.getByRole('textbox', { name: 'Message' }), { target: { value: 'Research this' } })
+    expect(screen.getByRole('button', { name: 'Send message' })).toBeEnabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
+    await waitFor(() => expect(onSend).toHaveBeenCalledWith('Research this', [], 'chatgpt'))
+  })
+
   it.each(['modelSelectionDisabled', 'approvalModeDisabled'] as const)('waits for %s settings to save before sending', (savingProp) => {
     const onSend = vi.fn()
     const props = {

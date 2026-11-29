@@ -253,6 +253,7 @@ export function chatStream(
   // Follow this already-running turn (replayed from its start) instead of starting one.
   followRunId?: string,
   onResponsePreview?: (data: { content: string; reset?: boolean }) => void,
+  providerRoute: 'configured' | 'chatgpt' = 'configured',
 ): () => void {
   const controller = new AbortController()
 
@@ -295,7 +296,7 @@ export function chatStream(
         : await apiFetch(`${BASE}/api/chat`, {
           method: 'POST',
           headers: JSON_HEADERS,
-          body: JSON.stringify({ message, conversation_id: conversationId, run_id: runId, attachments, workspace_dir: workspaceDir }),
+          body: JSON.stringify({ message, conversation_id: conversationId, run_id: runId, attachments, workspace_dir: workspaceDir, provider_route: providerRoute }),
           signal: controller.signal,
         })
       if (controller.signal.aborted) return

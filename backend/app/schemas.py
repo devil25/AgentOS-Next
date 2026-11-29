@@ -16,6 +16,8 @@ class ChatRequest(BaseModel):
     conversation_id: Optional[str] = None
     # Chosen by the client so it can stop the turn before turn_started arrives.
     run_id: Optional[str] = None
+    # Per-run website route; "configured" preserves the saved model/runtime choice.
+    provider_route: Literal["configured", "chatgpt"] = "configured"
     workspace_dir: str | None = Field(default=None, max_length=4096)
     attachments: list["AttachmentRef"] = Field(default_factory=list)
 
