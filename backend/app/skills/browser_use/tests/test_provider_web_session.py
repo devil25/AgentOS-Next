@@ -554,7 +554,7 @@ def test_tool_text_unwraps_serialized_mcp_page_listing_envelope():
     import json
 
     page_listing = (
-        "## Pages\\n"
+        "## Pages\n"
         "1: Greeting exchange (https://chatgpt.com/c/6b0c83fc-0b24-83ea-9f1e-d364756ace28) [selected]"
     )
     envelope = {
@@ -605,7 +605,7 @@ async def test_provider_session_selects_tab_from_serialized_mcp_result():
                 "structured_content": None,
                 "content": [{
                     "type": "text",
-                    "text": "## Pages\\n1: Greeting exchange "
+                    "text": "## Pages\n1: Greeting exchange "
                     "(https://chatgpt.com/c/6b0c83fc-0b24-83ea-9f1e-d364756ace28) [selected]",
                 }],
             })
