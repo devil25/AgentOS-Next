@@ -577,6 +577,7 @@ export interface AgentSettings {
     provider: 'openai' | 'gemini' | 'codex'
     model_name: string
     reasoning_effort: 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max' | 'ultra'
+    browser_provider_enabled?: boolean
     max_iterations_per_turn: number
     max_turn_seconds: number
     max_llm_call_seconds: number

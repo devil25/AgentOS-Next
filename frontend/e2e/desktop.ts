@@ -144,12 +144,17 @@ export class Desktop {
       } catch (error) {
         if (running() && process.platform === 'win32') {
           try {
+            // Electron can remain alive after app.quit when a utility process or
+            // Windows child handle does not drain. Force-clean the disposable E2E
+            // process tree, then verify the OS process handle actually exits.
             execFileSync('taskkill', ['/pid', String(child!.pid), '/t', '/f'], { windowsHide: true, timeout: 5000, stdio: 'ignore' })
           } catch {
-            // Preserve the original failure if the process exits during cleanup.
+            // The process may have exited between the poll and taskkill.
           }
+          await expect.poll(() => !running(), { timeout: 10_000 }).toBe(true)
+        } else {
+          throw error
         }
-        throw error
       }
     }
     await expect.poll(() => portIsOpen(this.port), { timeout: 15_000 }).toBe(false)

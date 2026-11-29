@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Copy, Minus, PanelLeftClose, PanelLeftOpen, ShieldAlert, ShieldCheck, ShieldHalf, Square, X } from 'lucide-react'
+import { Copy, Globe, Minus, PanelLeftClose, PanelLeftOpen, ShieldAlert, ShieldCheck, ShieldHalf, Square, X } from 'lucide-react'
 import type { AgentSettings } from '../lib/api/types'
 import { resolveAgentName } from '../lib/identity'
-import appLogo from '../assets/Logo.png'
+import appLogo from '../assets/agentos-mark.svg'
 import type { ItemActionFeedback } from '../hooks/useItemActions'
 
 type ApprovalMode = AgentSettings['permissions']['mode']
@@ -21,6 +21,8 @@ interface Props {
   approvalMode: ApprovalMode
   onOpenPermissions?: () => void
   actions?: ReactNode
+  browserOpen?: boolean
+  onToggleBrowser?: () => void
 }
 
 const STATUS_LABEL: Record<AgentStatus, string> = {
@@ -45,7 +47,7 @@ function platformClass(): string {
   return ''
 }
 
-// Windows and Linux get Monaw-styled window buttons; macOS keeps its traffic lights.
+// Windows and Linux get AgentOS-Next-styled window buttons; macOS keeps its traffic lights.
 function WindowControls() {
   const api = typeof window !== 'undefined' ? window.electronAPI : undefined
   const [maximized, setMaximized] = useState(false)
@@ -89,6 +91,8 @@ export function AppBar({
   approvalMode,
   onOpenPermissions,
   actions,
+  browserOpen = false,
+  onToggleBrowser,
 }: Props) {
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState('')
@@ -157,7 +161,7 @@ export function AppBar({
         ) : (
           <>
             <div className="app-bar-wordmark">
-              <img src={appLogo} alt="Monaw logo" className="h-6 w-6 shrink-0 object-contain" draggable={false} />
+              <img src={appLogo} alt="AgentOS-Next logo" className="h-6 w-6 shrink-0 object-contain" draggable={false} />
               <span className="truncate">{resolveAgentName(agentName)}</span>
             </div>
             <button
@@ -219,6 +223,11 @@ export function AppBar({
       </div>
 
       <div className="app-bar-actions">
+        {onToggleBrowser && (
+          <button type="button" className={`no-drag app-bar-icon-button ${browserOpen ? 'text-[var(--st-accent-text)]' : ''}`} onClick={onToggleBrowser} aria-label={browserOpen ? 'Return to chat' : 'Open embedded browser'} title={browserOpen ? 'Return to chat' : 'Open embedded browser'}>
+            <Globe size={16} />
+          </button>
+        )}
         {actions}
         <WindowControls />
       </div>

@@ -11,15 +11,15 @@ afterEach(() => {
 describe('StartupScreen', () => {
   it('renders determinate progress and clamps values between 0 and 100', () => {
     const { rerender } = render(
-      <StartupScreen status="Starting Monaw…" progress={40} onRetry={() => {}} onContinue={() => {}} />,
+      <StartupScreen status="Starting AgentOS-Next…" progress={40} onRetry={() => {}} onContinue={() => {}} />,
     )
 
-    const bar = screen.getByRole('progressbar', { name: 'Loading Monaw' })
+    const bar = screen.getByRole('progressbar', { name: 'Loading AgentOS-Next' })
     expect(bar).toHaveAttribute('aria-valuemin', '0')
     expect(bar).toHaveAttribute('aria-valuemax', '100')
     expect(bar).toHaveAttribute('aria-valuenow', '40')
     expect(bar.firstElementChild).toHaveStyle({ width: '40%' })
-    expect(screen.getByRole('status')).toHaveTextContent('Starting Monaw…')
+    expect(screen.getByRole('status')).toHaveTextContent('Starting AgentOS-Next…')
     expect(screen.getByText('40%')).toBeInTheDocument()
 
     rerender(
@@ -30,7 +30,7 @@ describe('StartupScreen', () => {
     expect(screen.getByText('100%')).toBeInTheDocument()
 
     rerender(
-      <StartupScreen status="Starting Monaw…" progress={-10} onRetry={() => {}} onContinue={() => {}} />,
+      <StartupScreen status="Starting AgentOS-Next…" progress={-10} onRetry={() => {}} onContinue={() => {}} />,
     )
     expect(bar).toHaveAttribute('aria-valuenow', '0')
     expect(bar.firstElementChild).toHaveStyle({ width: '0%' })

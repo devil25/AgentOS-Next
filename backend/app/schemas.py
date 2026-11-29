@@ -259,6 +259,7 @@ class LLMSettingsPayload(BaseModel):
     provider: str = Field("openai", pattern="^(openai|gemini|codex)$")
     model_name: str = DEFAULT_OPENAI_CHAT_MODEL
     reasoning_effort: str = Field("medium", pattern="^(none|minimal|low|medium|high|xhigh|max)$")
+    browser_provider_enabled: bool = False
     max_iterations_per_turn: int = Field(0, ge=0, le=500)
     custom_models: dict[str, list[str]] = Field(default_factory=dict)
     max_turn_seconds: int = Field(7200, ge=30, le=14400)

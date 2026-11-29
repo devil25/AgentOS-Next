@@ -1,12 +1,12 @@
 <p align="center">
-  <img src="frontend/src/assets/Logo.png" alt="Monaw Agent logo" width="128" />
+  <img src="frontend/src/assets/agentos-mark.svg" alt="AgentOS-Next logo" width="128" />
 </p>
 
-<h1 align="center">Monaw Agent</h1>
+<h1 align="center">AgentOS-Next</h1>
 
 <p align="center">
-  <strong>Your AI assistant for files, browsers, and Windows apps.</strong><br />
-  Work with your projects, automate everyday tasks, and connect your tools through one desktop chat.<br />
+  <strong>Autonomous Desktop Agent — Think. Act. Verify.</strong><br />
+  Coordinate AI reasoning and execute verified tasks across your browser, files, and desktop.<br />
   Open source. Local storage. Your choice of model.
 </p>
 
@@ -19,17 +19,17 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/kailiang0120/monaw/releases/latest"><strong>Download for Windows (.exe)</strong></a> &middot;
+  <a href="https://github.com/devil25/AgentOS-Next/releases/latest"><strong>Download for Windows (.exe)</strong></a> &middot;
   <a href="#getting-started">Getting started</a> &middot;
   <a href="#documentation">Documentation</a> &middot;
   <a href="#development">Development</a> &middot;
-  <a href="https://github.com/kailiang0120/monaw/issues">Report an issue</a>
+  <a href="https://github.com/devil25/AgentOS-Next/issues">Report an issue</a>
 </p>
 
 <p align="center">
-  <img src="docs/assets/use-cases/desktop-automation.png" alt="Illustration of the Monaw mascot connecting files, a browser, and a terminal" width="960" />
+  <img src="frontend/src/assets/agentos-mark.svg" alt="AgentOS-Next connected agent mark" width="128" />
   <br />
-  <sub>From project files to browser tasks and desktop workflows. Illustration of Monaw's capabilities.</sub>
+  <sub>From project files to browser tasks and desktop workflows. Illustration of AgentOS-Next capabilities.</sub>
 </p>
 
 ## What you can do
@@ -37,13 +37,13 @@
 | Capability | What it means for you |
 | --- | --- |
 | **Work with files and code** | Read and edit project files, run shell commands, and give each conversation its own workspace and `AGENTS.md` instructions. Review Git-tracked changes and Undo from the [Changes page](docs/file-changes.md). |
-| **Use your browser and desktop** | Automate Chrome through the Monaw extension and interact with Windows apps. [Browser automation](docs/browser-automation.md) · [Computer use](docs/computer-use.md) |
+| **Use your browser and desktop** | Browse and automate in the built-in Electron browser; optionally connect your external Chrome profile through the browser companion. Interact with Windows apps too. [Browser automation](docs/browser-automation.md) · [Computer use](docs/computer-use.md) |
 | **Choose your model** | Connect an OpenAI API key, sign in with your ChatGPT account, or use a Google Gemini API key. Switch providers and models from the chat composer. |
 | **Keep context across tasks** | Save global preferences and workspace memory, and steer or stop an active task. [Memory guide](docs/memory.md) |
 | **Connect and automate** | Add MCP tools, schedule tasks, and optionally send tasks through Telegram. [MCP](docs/mcp.md) · [Scheduling](docs/scheduling.md) · [Telegram](docs/telegram.md) |
 | **Control how actions run** | Choose Default, Full Access, Auto Review, or Custom permissions, with separate sandbox settings. [Permissions](docs/permissions.md) · [Sandboxing](docs/sandboxing.md) |
 
-Monaw runs on your PC. Chat history, settings, memory, and artifacts are stored locally; model requests go to your selected provider. The desktop app is available for Windows 10 and 11 (x64).
+AgentOS-Next runs on your PC. Chat history, settings, memory, and artifacts are stored locally; model requests go to your selected provider. The desktop app is available for Windows 10 and 11 (x64).
 
 ---
 
@@ -53,11 +53,11 @@ Monaw runs on your PC. Chat history, settings, memory, and artifacts are stored 
 
 1. Open the latest release and download `Monaw-Setup-<version>-x64.exe` from **Assets**.
 2. Check its SHA-256 checksum against the release notes, then run the installer. See the [installation guide](docs/installation.md#install) for the command and unsigned-installer instructions.
-3. Open **Monaw** from the Windows Start menu and follow [Getting started](#getting-started) below.
+3. Open **AgentOS-Next** from the Windows Start menu and follow [Getting started](#getting-started) below.
 
-You need Windows 10 or 11 (64-bit), an internet connection for model access, and a supported model connection. Google Chrome **125+** is needed for browser automation; Docker Desktop is optional for isolated shell execution.
+You need Windows 10 or 11 (64-bit), an internet connection for model access, and a supported model connection. The built-in browser works without a separate Chrome installation. Google Chrome **125+** is optional when you want to automate your external Chrome profile through the browser companion; Docker Desktop is optional for isolated shell execution.
 
-The installer is currently unsigned. Monaw checks for updates in the background; open **Settings > About** to check manually and restart to install an available update. See the [installation guide](docs/installation.md) for upgrades, backups, and uninstalling. macOS and Linux builds are not available.
+The installer is currently unsigned. AgentOS-Next checks for updates in the background; open **Settings > About** to check manually and restart to install an available update. See the [installation guide](docs/installation.md) for upgrades, backups, and uninstalling. macOS and Linux builds are not available.
 
 ## Getting started
 
@@ -83,7 +83,7 @@ Use **Get started** in a new chat to check your connection, workspace, and permi
 
 > Look through this workspace and summarize what the project does without changing any files.
 
-You can steer or stop Monaw while it works. For browser tasks, set up the Monaw Chrome extension under **Settings > Browser**.
+You can steer or stop AgentOS-Next while it works. Browser tasks use the embedded browser by default; set up the browser companion under **Settings > Browser** only when you want to control your external Chrome profile.
 
 ### Optional integrations
 
@@ -120,7 +120,7 @@ For source setup and launcher errors, see [development troubleshooting](#develop
 
 ## Development
 
-Run from source to change Monaw or try work that has not shipped in a release. The installed Windows app opens directly from the Start menu; the batch files below belong to a source checkout.
+Run from source to change AgentOS-Next or try work that has not shipped in a release. The installed Windows app opens directly from the Start menu; the batch files below belong to a source checkout.
 
 The detailed [Windows source setup and startup guide](docs/source-setup.md) covers every script stage, manual installation, daily use, code updates, custom paths and ports, logs, and failure recovery.
 
@@ -129,8 +129,8 @@ The detailed [Windows source setup and startup guide](docs/source-setup.md) cove
 You need Windows 10 or 11, **Git**, and an internet connection. [setup.bat](setup.bat) can install missing **uv** and a supported **Node.js LTS** through Windows Package Manager (`winget`); uv installs the pinned **Python 3.11** runtime. If `winget` is unavailable, install uv and Node.js manually first.
 
 ```powershell
-git clone https://github.com/kailiang0120/monaw.git
-cd monaw
+git clone https://github.com/devil25/AgentOS-Next.git
+cd AgentOS-Next
 .\setup.bat
 ```
 
@@ -186,14 +186,14 @@ For a custom uv installation, set `AGENT_UV_PATH` to the full path of `uv.exe` b
 | Backend | **Python 3.11**, **FastAPI**, **Uvicorn**, and **Pydantic** implement the local HTTP API, validation, and streamed events. |
 | Agent orchestration | A **custom Python runtime and turn loop** assemble prompts, call models, authorize actions, execute tools, and process observations. Skills and the tool registry expose capabilities to the model. |
 | Model clients | **OpenAI Python SDK** (with an API key or a ChatGPT sign-in) and **Google GenAI SDK** provide the model connection routes. |
-| Browser and desktop automation | The **Monaw Chrome extension** controls the user's Chrome profile; **Scrapling** fetches pages. **pywinauto**, **pywin32**, and **mss** support Windows controls and screenshots. |
+| Browser and desktop automation | The **browser companion extension** controls the user's Chrome profile; **Scrapling** fetches pages. **pywinauto**, **pywin32**, and **mss** support Windows controls and screenshots. |
 | Tool integrations | The **MCP Python SDK** connects built-in and user-configured MCP servers. |
 | Storage and credentials | **SQLite** stores conversations, runs, and app state. **Markdown** stores global and workspace memory. Electron **safeStorage** encrypts saved provider keys and the Telegram token using the OS. |
 | Dependencies and tests | **uv** manages Python and its lockfile; **npm** manages the frontend. Checks use **pytest**, **Vitest**, Node's test runner, and TypeScript. |
 
 ## Architecture
 
-Monaw has an Electron desktop frontend and a local Python backend. Electron manages the backend process, session authentication, and encrypted credentials. The React UI sends HTTP requests to FastAPI and receives progress, tool activity, and responses through Server-Sent Events (SSE).
+AgentOS-Next has an Electron desktop frontend and a local Python backend. Electron manages the backend process, session authentication, and encrypted credentials. The React UI sends HTTP requests to FastAPI and receives progress, tool activity, and responses through Server-Sent Events (SSE).
 
 <details>
 <summary>Explore the system architecture and agent runtime</summary>

@@ -440,6 +440,72 @@ class ToolBatchRunner:
             self.transcript.append({"role": "user", "content": workflow_hint})
 
 
+    async def invoke_provider_browser_tool(self, name: str, arguments: dict) -> str:
+        """Run a provider-session browser action through the ordinary tool policy and approval path.
+
+        Provider UI transport is infrastructure for a model request, not a model-issued
+        tool call. Its result is recorded in the normal action history and observability
+        stream, but is deliberately not appended as an orphan tool result to the agent
+        transcript.
+        """
+        allowed = {"list_pages", "take_snapshot", "fill", "press_key", "click"}
+        short_name = str(name or "").removeprefix(DEVTOOLS_PREFIX)
+        if short_name not in allowed:
+            raise ValueError(f"Provider browser transport does not permit {short_name!r}.")
+        tool_name = f"{DEVTOOLS_PREFIX}{short_name}"
+        call_id = f"provider-browser-{time.monotonic_ns()}"
+        prepared = self._prepare(
+            {"call_id": call_id, "name": tool_name, "arguments": dict(arguments or {})},
+            {},
+        )
+        if prepared.rejection is not None:
+            return prepared.rejection.output
+        if not prepared.policy_decision.allowed:
+            guarded = self.recovery.policy_blocked(
+                tool_name=prepared.tool_name,
+                arguments=prepared.arguments,
+                call_id=prepared.call_id,
+                policy_decision=prepared.policy_decision,
+            )
+            return guarded.output
+        self._start(prepared)
+        result = await self._invoke_prepared_tool(prepared)
+        status = "ok" if result.status == "ok" else "error"
+        raw_output = result.output
+        self.ledger.record_output(prepared.active_key, raw_output, status)
+        active_call = self.ledger.get(prepared.active_key)
+        self.emit({
+            "event": "tool_end",
+            "data": {
+                "action_id": prepared.action_id,
+                "tool": tool_name,
+                "output": redact_sensitive(raw_output),
+                "status": status,
+                "call_id": call_id,
+                "risk": prepared.policy_decision.risk,
+            },
+        })
+        self.observer.tool_finished(
+            tool_name,
+            raw_output,
+            status,
+            call_id,
+            prepared.obs_tool_started_at,
+            risk=prepared.policy_decision.risk,
+            error_code=tool_error_code(raw_output) if status != "ok" else "",
+            duration_ms=active_call.duration_ms if active_call is not None else None,
+        )
+        if active_call is not None:
+            active_call.observability_finished = True
+        self.history.append({
+            "tool_name": tool_name,
+            "input": json.dumps(public_tool_arguments(tool_name, prepared.arguments), ensure_ascii=False),
+            "output": redact_sensitive(raw_output),
+            "status": "complete" if status == "ok" else status,
+        })
+        self.ledger.finish(prepared.active_key)
+        return raw_output
+
     async def _flush_prepared_tool_calls(self, prepared_calls: list[PreparedToolCall]) -> None:
         """Invoke and process the calls collected before a serial barrier."""
         if not prepared_calls:

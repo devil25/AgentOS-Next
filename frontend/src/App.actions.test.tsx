@@ -59,13 +59,13 @@ it('retries history promptly while scheduled tasks are still loading', async () 
     return [{ id: 'saved', title: 'Saved chat', created_at: '2026-11-27', workspace_dir: '' }]
   })
   render(<App />)
-  expect(screen.getByRole('progressbar', { name: 'Loading Monaw' })).toBeInTheDocument()
+  expect(screen.getByRole('progressbar', { name: 'Loading AgentOS-Next' })).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Select Saved chat' })).not.toBeInTheDocument()
   await act(async () => { await Promise.resolve() })
   backendReady = true
   await act(async () => { await vi.advanceTimersByTimeAsync(250) })
   expect(screen.getByRole('button', { name: 'Select Saved chat' })).toBeVisible()
-  expect(screen.queryByRole('progressbar', { name: 'Loading Monaw' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('progressbar', { name: 'Loading AgentOS-Next' })).not.toBeInTheDocument()
 })
 
 it('waits for preferences before showing loaded chats', async () => {
@@ -92,7 +92,7 @@ it('offers retry and an escape when startup stalls', async () => {
   expect(screen.queryByRole('button', { name: 'Open app' })).not.toBeInTheDocument()
   await act(async () => { await vi.advanceTimersByTimeAsync(20_000) })
   fireEvent.click(screen.getByRole('button', { name: 'Open app' }))
-  expect(screen.queryByRole('progressbar', { name: 'Loading Monaw' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('progressbar', { name: 'Loading AgentOS-Next' })).not.toBeInTheDocument()
   expect(screen.getByTestId('active-title')).toBeVisible()
 })
 

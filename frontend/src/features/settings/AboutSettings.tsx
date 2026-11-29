@@ -46,11 +46,11 @@ export function AboutSettings() {
             : status === 'downloading' ? `Downloading version ${update.latestVersion || ''} (${update.progress || 0}%).`
               : status === 'ready' ? `Version ${update.latestVersion || ''} is ready to install.`
                 : status === 'error' ? update.error || 'Could not check for updates.'
-                  : 'Monaw checks for updates automatically.'
+                  : 'AgentOS-Next checks for updates automatically.'
 
   return <>
     <PageHeader title="About" />
-    <SettingsCard title="Monaw">
+    <SettingsCard title="AgentOS-Next">
       <SettingRow label="Version" description="Installed desktop app version.">
         <span className="st-label block text-right tabular-nums">{update?.currentVersion || '—'}</span>
       </SettingRow>
@@ -62,7 +62,7 @@ export function AboutSettings() {
               disabled={!update || ['unavailable', 'checking', 'downloading'].includes(status || '')}>Check for updates</button>}
       </div>
       {confirmRestart && <div className="st-row flex-wrap gap-3" role="group" aria-label="Confirm update restart">
-        <p className="st-desc flex-1">Monaw will close and restart to install the update. Finish or pause active work first. Updates are currently unsigned, so their publisher cannot be verified.</p>
+        <p className="st-desc flex-1">AgentOS-Next will close and restart to install the update. Finish or pause active work first. Updates are currently unsigned, so their publisher cannot be verified.</p>
         <button type="button" className="st-btn st-btn-secondary" onClick={() => setConfirmRestart(false)}>Cancel</button>
         <button type="button" className="st-btn st-btn-secondary" onClick={() => void install()}>Restart and install</button>
       </div>}

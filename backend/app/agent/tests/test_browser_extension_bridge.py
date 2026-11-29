@@ -49,6 +49,35 @@ def test_rejects_connections_that_are_not_from_the_extension():
     asyncio.run(_with_bridge(scenario))
 
 
+def test_native_peer_uses_a_separate_originless_authenticated_endpoint():
+    async def scenario(bridge, url, _statuses):
+        native_url = url.replace("/extension", "/native")
+        with pytest.raises(InvalidStatus) as excinfo:
+            async with connect(native_url, origin="https://evil.example"):
+                pass
+        assert excinfo.value.response.status_code == 403
+
+        async with connect(native_url) as ws:
+            await ws.send(_hello(client="untrusted-client"))
+            with pytest.raises(ConnectionClosed) as excinfo:
+                await ws.recv()
+        assert excinfo.value.rcvd.code == CLOSE_UNAUTHORIZED
+        assert not bridge.connected
+
+        async with connect(native_url) as ws:
+            await ws.send(_hello(client="agentos-next-electron"))
+            welcome = json.loads(await ws.recv())
+            assert welcome == {"type": "welcome", "protocol": PROTOCOL_VERSION, "reload": False}
+            assert await bridge.wait_connected(1)
+        for _ in range(50):
+            if not bridge.connected:
+                break
+            await asyncio.sleep(0.02)
+        assert not bridge.connected
+
+    asyncio.run(_with_bridge(scenario))
+
+
 @pytest.mark.parametrize("hello", [
     _hello(token="wrong" * 10),
     _hello(protocol=99),

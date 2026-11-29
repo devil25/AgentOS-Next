@@ -83,7 +83,7 @@ def test_available_skill_payload_omits_removed_email_skill():
     assert next(item for item in payload if item["name"] == "mcp-bridge")["hidden"] is True
     browser = next(item for item in payload if item["name"] == "browser-use")
     assert browser["display_name"] == "Browser automation"
-    assert browser["summary"] == "Browse, inspect, and interact with websites using your own Chrome profile."
+    assert browser["summary"] == "Browse, inspect, and interact with websites in the embedded browser."
     assert browser["load_error"] == ""
 
 

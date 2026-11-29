@@ -58,6 +58,9 @@ TEST_GROUPS = {
         "test_tool_registry_enhanced.py",
         "test_builtin_mcp.py",
         "test_turn_loop.py",
+        "test_provider_browser_dispatch.py",
+        "test_provider_response.py",
+        "test_provider_response_snapshot.py",
     },
     "policy": {
         "test_data_scope.py",

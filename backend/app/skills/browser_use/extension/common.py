@@ -37,6 +37,17 @@ def status_file() -> Path:
     return RUNTIME_DIR / "browser-extension-status.json"
 
 
+def native_port_file() -> Path:
+    return RUNTIME_DIR / "browser-native-port.json"
+
+
+def write_native_port(port: int) -> None:
+    """Publish the configured bridge port for the trusted Electron peer."""
+    if not 1024 <= int(port) <= 65535:
+        raise ValueError("Browser bridge port is outside the valid range")
+    write_json_atomic(native_port_file(), {"port": int(port)})
+
+
 def manifest_version(folder: Path) -> str:
     try:
         data = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))

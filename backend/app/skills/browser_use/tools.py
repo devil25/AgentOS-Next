@@ -2,7 +2,7 @@
 
 This never opens a browser. Interactive browsing and JavaScript-rendered pages
 go through the built-in browser tools (``mcp__chrome-devtools__*``), served by the
-Monaw extension.
+AgentOS-Next extension.
 """
 
 from __future__ import annotations

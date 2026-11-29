@@ -1,9 +1,8 @@
-"""The local WebSocket the Monaw extension connects to.
+"""The local WebSocket transport shared by the AgentOS-Next browser companion and native Electron peer.
 
-Only the Monaw extension may connect: the listener is on loopback, the
-``Origin`` header must be the extension's fixed origin (browsers always send
-the real one, so web pages cannot pass), and the first message must carry the
-pairing token. One extension connection is served at a time.
+The companion must present its fixed extension origin. The native peer has no browser origin,
+but must identify itself in the first message and present the same high-entropy pairing token.
+Only one peer is served at a time.
 """
 
 from __future__ import annotations
@@ -77,7 +76,7 @@ class ExtensionBridge:
                 max_size=MAX_MESSAGE_BYTES,
             )
         except OSError as exc:
-            self.last_error = f"Port {self.port} is already in use; change it in Monaw settings."
+            self.last_error = f"Port {self.port} is already in use; change it in AgentOS-Next settings."
             self._publish()
             raise ExtensionError("extension_port_unavailable", self.last_error) from exc
         self._publish()
@@ -114,7 +113,7 @@ class ExtensionBridge:
                       *, timeout: float = DEFAULT_REQUEST_TIMEOUT_S) -> Any:
         connection = self._connection
         if connection is None:
-            raise ExtensionError("extension_not_connected", "The Monaw Chrome extension is not connected.")
+            raise ExtensionError("extension_not_connected", "The AgentOS-Next Chrome extension is not connected.")
         self._next_id += 1
         request_id = self._next_id
         future: asyncio.Future = asyncio.get_running_loop().create_future()
@@ -127,7 +126,7 @@ class ExtensionBridge:
         except asyncio.TimeoutError as exc:
             raise ExtensionError("extension_timeout", f"Chrome did not answer {method} in time.") from exc
         except ConnectionClosed as exc:
-            raise ExtensionError("extension_disconnected", "The Monaw Chrome extension disconnected.") from exc
+            raise ExtensionError("extension_disconnected", "The AgentOS-Next Chrome extension disconnected.") from exc
         finally:
             self._pending.pop(request_id, None)
 
@@ -137,9 +136,12 @@ class ExtensionBridge:
         if request.path == "/health":
             # Lets the extension check the port quietly before opening a socket.
             return connection.respond(HTTPStatus.OK, "ok\n")
-        if request.path != "/extension":
+        if request.path not in {"/extension", "/native"}:
             return connection.respond(HTTPStatus.NOT_FOUND, "Not found\n")
-        if request.headers.get("Origin") != EXTENSION_ORIGIN:
+        origin = request.headers.get("Origin")
+        if request.path == "/extension" and origin != EXTENSION_ORIGIN:
+            return connection.respond(HTTPStatus.FORBIDDEN, "Forbidden\n")
+        if request.path == "/native" and origin not in {None, "null"}:
             return connection.respond(HTTPStatus.FORBIDDEN, "Forbidden\n")
         return None
 
@@ -152,7 +154,9 @@ class ExtensionBridge:
             return
         version = str(hello.get("version") or "")
         expected = self._expected_version_provider()
-        reload = bool(expected and version and expected != version)
+        # Native Electron is shipped with the desktop app and does not need the
+        # companion-extension reload handshake.
+        reload = bool(not hello.get("client") and expected and version and expected != version)
         await connection.send(json.dumps({"type": "welcome", "protocol": PROTOCOL_VERSION, "reload": reload}))
         if reload:
             # The extension reloads itself to pick up the updated files and
@@ -177,7 +181,7 @@ class ExtensionBridge:
             for future in self._pending.values():
                 if not future.done():
                     future.set_exception(ExtensionError(
-                        "extension_disconnected", "The Monaw Chrome extension disconnected."
+                        "extension_disconnected", "The AgentOS-Next Chrome extension disconnected."
                     ))
             self._emit({"type": "event", "event": "disconnected"})
             self._publish()
@@ -198,6 +202,10 @@ class ExtensionBridge:
             or not token
             or not isinstance(offered, str)
             or not hmac.compare_digest(offered.encode(), token.encode())
+            or (connection.request.path == "/native"
+                and hello.get("client") != "agentos-next-electron")
+            or (connection.request.path == "/extension"
+                and hello.get("client") == "agentos-next-electron")
         ):
             self.last_error = "The extension's pairing did not match. Run Set up extension again."
             self._publish()

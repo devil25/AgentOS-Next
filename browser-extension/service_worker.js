@@ -1,16 +1,16 @@
-// Monaw browser bridge.
+// AgentOS-Next browser bridge.
 //
-// Relays Chrome DevTools Protocol commands from the Monaw server on this
-// computer to tabs through chrome.debugger, and reports the events Monaw needs.
-// It holds no policy of its own: Monaw checks permissions and URLs before a
+// Relays Chrome DevTools Protocol commands from the AgentOS-Next server on this
+// computer to tabs through chrome.debugger, and reports the events AgentOS-Next needs.
+// It holds no policy of its own: AgentOS-Next checks permissions and URLs before a
 // command reaches this file.
 
 const PROTOCOL_VERSION = 1;
 const DEBUGGER_VERSION = '1.3';
 const KEEPALIVE_MS = 20_000;
 const MAX_RETRY_MS = 30_000;
-const RECONNECT_ALARM = 'monaw-reconnect';
-const GROUP_TITLE = 'Monaw';
+const RECONNECT_ALARM = 'agentos-next-reconnect';
+const GROUP_TITLE = 'AgentOS-Next';
 // Only these debugger events are forwarded; the rest would flood the socket.
 const FORWARDED_EVENTS = [
   'Page.',
@@ -73,11 +73,11 @@ async function connect() {
   try {
     const pairing = await readPairing();
     if (!pairing) {
-      await setState('unpaired', 'Open Monaw Settings > Browser and click Set up extension.');
+      await setState('unpaired', 'Open AgentOS-Next Settings > Browser and click Set up extension.');
       return;
     }
     if (!(await serverReachable(pairing.port))) {
-      await setState('waiting', 'Monaw is not running.');
+      await setState('waiting', 'AgentOS-Next is not running.');
       scheduleRetry();
       return;
     }
@@ -107,7 +107,7 @@ function send(ws, message) {
 
 function startKeepalive(ws) {
   stopKeepalive();
-  // Socket traffic keeps the service worker alive while Monaw is connected.
+  // Socket traffic keeps the service worker alive while AgentOS-Next is connected.
   keepaliveTimer = setInterval(() => send(ws, { type: 'ping' }), KEEPALIVE_MS);
 }
 
@@ -143,16 +143,16 @@ async function onClose(ws, event) {
   if (socket !== ws) return;
   socket = null;
   stopKeepalive();
-  // Remove Chrome's debugging banner once Monaw is gone.
+  // Remove Chrome's debugging banner once AgentOS-Next is gone.
   await Promise.all([...attached].map((tabId) => detach(tabId)));
   if (event.code === 4401) {
-    await setState('unpaired', 'Monaw rejected the pairing. Run Set up extension again in Monaw Settings > Browser.');
+    await setState('unpaired', 'AgentOS-Next rejected the pairing. Run Set up extension again in AgentOS-Next Settings > Browser.');
     return;
   }
   if (event.code === 4409) {
-    await setState('waiting', 'Another Chrome profile is already connected to Monaw.');
+    await setState('waiting', 'Another Chrome profile is already connected to AgentOS-Next.');
   } else {
-    await setState('waiting', 'Monaw disconnected.');
+    await setState('waiting', 'AgentOS-Next disconnected.');
   }
   scheduleRetry();
 }
@@ -186,7 +186,7 @@ async function addToGroup(tab) {
     );
     if (!existing) await chrome.tabGroups.update(groupId, { title: GROUP_TITLE, color: 'blue' });
   } catch {
-    // Grouping only labels Monaw's tabs; a failure does not affect automation.
+    // Grouping only labels AgentOS-Next's tabs; a failure does not affect automation.
   }
 }
 
@@ -283,6 +283,6 @@ chrome.alarms.onAlarm.addListener((alarm) => {
 chrome.runtime.onStartup.addListener(() => connect());
 chrome.runtime.onInstalled.addListener(() => connect());
 
-// The alarm wakes the service worker so it reconnects after Monaw starts.
+// The alarm wakes the service worker so it reconnects after AgentOS-Next starts.
 chrome.alarms.create(RECONNECT_ALARM, { periodInMinutes: 0.5 });
 connect();

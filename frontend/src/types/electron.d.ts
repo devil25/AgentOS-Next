@@ -4,6 +4,15 @@ type CredentialId = 'openai' | 'google' | 'tavily' | 'telegramBot'
 type CredentialStatus = Record<CredentialId, boolean>
 
 declare global {
+  type EmbeddedBrowserTab = { id: number; url: string; title: string; active: boolean }
+  type EmbeddedBrowserState = {
+    url: string
+    title: string
+    loading: boolean
+    canGoBack: boolean
+    canGoForward: boolean
+    tabs: EmbeddedBrowserTab[]
+  }
   type UpdateState = {
     currentVersion: string
     status: 'unavailable' | 'idle' | 'checking' | 'up-to-date' | 'downloading' | 'ready' | 'error'
@@ -37,6 +46,19 @@ declare global {
       onWindowMaximized?: (listener: (maximized: boolean) => void) => () => void
       /** Clears the window's HTTP, code and shader caches. */
       clearAppCache?: () => Promise<boolean>
+      embeddedBrowser?: {
+        create: () => Promise<EmbeddedBrowserState>
+        createTab: () => Promise<EmbeddedBrowserState>
+        activateTab: (id: number) => Promise<EmbeddedBrowserState>
+        closeTab: (id: number) => Promise<EmbeddedBrowserState>
+        setBounds: (bounds: { x: number; y: number; width: number; height: number }) => Promise<boolean>
+        navigate: (url: string) => Promise<boolean>
+        back: () => Promise<boolean>
+        forward: () => Promise<boolean>
+        reload: () => Promise<boolean>
+        close: () => Promise<boolean>
+        onState: (listener: (state: EmbeddedBrowserState) => void) => () => void
+      }
       backendBaseUrl: string
       platform?: string
       isElectron: boolean

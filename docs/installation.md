@@ -10,7 +10,7 @@ Jump to: [requirements](#requirements) · [install](#install) · [first launch](
 
 | Method | Initial setup | Daily launch | Updates |
 | --- | --- | --- | --- |
-| Windows installer | Run the downloaded `Monaw-Setup-<version>-x64.exe`. | Windows Start menu > Monaw. | Settings > About, or run a newer installer. |
+| Windows installer | Run the downloaded `AgentOS-Next-Setup-<version>-x64.exe`. | Windows Start menu > Monaw. | Settings > About, or run a newer installer. |
 | Source checkout | Clone the repository and run `setup.bat`. | Run `start.bat` from that checkout. | Update the Git checkout, rerun setup when needed, and restart. |
 
 The batch scripts belong to the source workflow. Do not run them inside the installed application folder. Source changes are not included in an already installed release until a new app build is installed.
@@ -20,7 +20,7 @@ The batch scripts belong to the source workflow. Do not run them inside the inst
 - Windows 10 or 11, 64-bit (x64). Arm devices and 32-bit Windows are not supported.
 - About 400 MB of disk space for the app, plus the Monaw home folder (`%USERPROFILE%\.monaw`).
 - An API key for OpenAI or Google, or an OpenAI account, to use a model.
-- Optional: Google Chrome 125 or later for browser control, and Docker Desktop for isolated shell commands.
+- Optional: Google Chrome 125 or later to control your external Chrome profile through the companion extension; the embedded browser is built in. Docker Desktop is optional for isolated shell commands.
 - Voice input sends recordings to OpenAI or Google and needs an API key for one of them; an OpenAI account sign-in does not cover it.
 
 Internet access is needed to download the installer and use remote models or integrations. The app stores your history locally; choosing a cloud model still sends the content needed for that request to the selected provider. Installing Monaw does not include model-provider access or external service subscriptions.
@@ -33,7 +33,7 @@ The disk-space figure is for the installed application. Attachments, screenshots
 2. In PowerShell, go to the download folder and compare the download against the SHA-256 checksum published for that exact release. For example, for version `1.2.0`:
 
    ```powershell
-   Get-FileHash .\Monaw-Setup-1.2.0-x64.exe -Algorithm SHA256
+   Get-FileHash .\AgentOS-Next-Setup-1.2.0-x64.exe -Algorithm SHA256
    ```
 
    Replace the filename with the version you downloaded. Compare the full hash, not only its first few characters. A checksum detects a changed or incomplete download; it does not replace publisher signing.
@@ -70,7 +70,7 @@ Successful startup and a successful model request are separate checks. Monaw can
 
 ### Add optional capabilities
 
-- **Browser automation:** install/pair the Monaw Chrome extension under **Settings > Browser**. Follow the [browser guide](browser-automation.md); Chrome needs the extension loaded and enabled.
+- **Browser automation:** the embedded browser is ready without setup. To control your external Chrome profile, optionally install/pair the AgentOS-Next browser companion under **Settings > Browser**. Follow the [browser guide](browser-automation.md); Chrome needs the extension loaded and enabled.
 - **Portable skills:** open **Settings > Tools > Skills > Import** to inspect and install a GitHub source, local folder, ZIP, or `SKILL.md`. See [skills and plugins](skills.md) for file limits and compatibility. Imported skill instructions are available for the next message; their external dependencies are separate.
 - **MCP:** configure servers and their credentials under **Settings > Tools > MCP**. See [MCP](mcp.md).
 - **Web search and Telegram:** configure their optional credentials and access restrictions in Settings. See [Telegram](telegram.md).

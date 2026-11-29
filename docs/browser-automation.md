@@ -1,6 +1,6 @@
 # Browser Automation
 
-Monaw drives your own Chrome, with your saved logins, bookmarks, and tabs, through the **Monaw Chrome extension** (`browser-extension/`). The extension relays Chrome DevTools commands through Chrome's `chrome.debugger` API. There is no permission prompt and no change to Chrome's own settings; while Monaw works, Chrome shows "Monaw started debugging this browser".
+AgentOS-Next automates its built-in Electron browser by default. The browser is hosted in a native `WebContentsView`, and the Electron main process relays Chrome DevTools Protocol (CDP) commands through the authenticated local bridge. No separate Chrome installation, extension setup, or debugging banner is required. The optional **AgentOS-Next Browser Companion** (`browser-extension/`) remains available when you want to automate your external Chrome profile and its saved logins, bookmarks, and tabs.
 
 The `browser-use` skill bundles two things:
 
@@ -9,29 +9,28 @@ The `browser-use` skill bundles two things:
 | Browser tools (`mcp__chrome-devtools__*`) | Open and switch tabs, read pages as accessibility snapshots, click, fill forms, type, press keys, handle dialogs, upload files, take screenshots, and read console messages. |
 | `browser_fetch` | Read-only HTTP fetch of a known URL, parsed with Scrapling. It never opens a browser and does not run JavaScript. |
 
-There is no separate isolated browser profile and no other browser engine.
+The embedded browser uses a dedicated persistent Electron session. External Chrome automation is a separate optional connection.
 
-## Setting Up the Extension
+## Optional: connect external Chrome
 
-Chrome 137 and later ignore the `--load-extension` flag, so the extension is loaded once by hand:
+The embedded browser is ready without setup. To automate your external Chrome profile, use Settings -> Browser and click **Set up extension**. AgentOS-Next copies the companion to `%USERPROFILE%\\.monaw\\browser\\extension`, creates its pairing file, and opens the folder and `chrome://extensions`.
 
-1. In Settings -> Browser, click **Set up extension**. Monaw copies the extension to `%USERPROFILE%\.monaw\browser\extension`, pairs it, opens that folder, and tries to open `chrome://extensions`.
-2. In Chrome, turn on **Developer mode** (top right of `chrome://extensions`).
-3. Click **Load unpacked** and select the folder. Load it in the Chrome profile you want Monaw to use.
+1. In Chrome, turn on **Developer mode** (top right of `chrome://extensions`).
+2. Click **Load unpacked** and select the copied folder in the Chrome profile you want AgentOS-Next to control.
 
-The status changes to **Connected** within a few seconds. When a newer extension ships with Monaw, the button reads **Update extension**; updating copies the new files into the same folder and the extension reloads itself. Chrome 125 or later is required.
+The status changes to **Connected** within a few seconds. When a newer companion ships, use **Update extension** to copy the new files and reload it. Chrome 125 or later is required for this optional external-browser path.
 
 ## How It Connects
 
-The built-in `chrome-devtools` server runs as `python -m app.skills.browser_use.extension` from the backend folder (`backend/app/skills/browser_use/extension/`, started by `backend/app/skills/mcp_bridge/builtin.py`). It serves the browser tools over MCP and listens on `ws://127.0.0.1:8436/extension` (`browser.extension_port`) for the extension. It is not listed under Settings -> Tools -> MCP and runs even when your own MCP connections are switched off. The server keeps the `chrome-devtools` name and tool names so permissions, the repeat guard, and the chat UI recognise its tools.
+The built-in `chrome-devtools` MCP server keeps the original tool names, permissions, URL policy, snapshots, action authorization, and verification pipeline. In the desktop app, the native Electron peer connects to the server and controls the embedded `WebContentsView` tabs through `webContents.debugger`. Electron assigns numeric tab IDs and forwards CDP events and command results; it does not make policy decisions.
 
-- Only loopback connections are accepted, and the `Origin` header must be the extension's fixed origin (`chrome-extension://nklbigohmenhbcfdincebbokjpeaaihc`). Web pages cannot connect, because browsers always send their real origin.
-- The extension then sends the pairing token from `pairing.json` in its folder. The token is created on setup and kept across updates.
-- One extension connection is served at a time; a second Chrome profile is refused.
+- The local WebSocket listens on loopback at the configured `browser.extension_port`. The native Electron peer uses `/native`; the external Chrome companion uses `/extension`.
+- The desktop app creates a high-entropy pairing token in the existing user-data pairing file. The token is never exposed to the renderer.
+- The native peer identifies itself in the hello message and must present the pairing token. The `/native` path accepts only origin-less native connections with the native-client identity; the `/extension` path requires the fixed companion-extension origin.
+- Only one peer is active at a time. The native Electron peer connects automatically in the desktop app. To use the external Chrome companion instead, set `AGENTOS_DISABLE_NATIVE_BROWSER=1` before launching AgentOS-Next, then complete the optional companion setup.
+- The Electron browser session denies site permissions by default and permits only HTTP/HTTPS navigation. Browser actions still pass through the existing backend authorization and verification layers.
 
-The extension holds no policy of its own. It forwards DevTools commands to tabs; lists, opens, focuses, and closes tabs; and reports page events. Tabs that Monaw opens join a **Monaw** tab group. It asks for the `debugger`, `tabs`, `tabGroups`, `storage`, and `alarms` permissions, with no host permissions or content scripts.
-
-If the extension is not connected when a browser tool runs, Monaw opens Chrome normally (its last-used profile, with no debugging flags, detached so Chrome outlives Monaw) and waits up to 35 seconds for the extension. Clicking **Cancel** on Chrome's debugging banner detaches Monaw from that tab until the next browser tool call. Monaw never closes your Chrome.
+The companion extension uses Chrome's `chrome.debugger` API to control tabs in the selected Chrome profile. It asks for the `debugger`, `tabs`, `tabGroups`, `storage`, and `alarms` permissions, with no host permissions or content scripts. When the companion is used, Chrome displays its normal debugging banner.
 
 ## Tools
 

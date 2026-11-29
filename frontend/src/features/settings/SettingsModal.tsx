@@ -820,6 +820,18 @@ export function SettingsModal({
                           onRetry={() => { void refreshModelCatalog(true) }}
                           onChange={(selection) => updateDraft((current) => ({ ...current, llm: { ...current.llm, ...selection } }))}
                         />
+                        <div className="mt-4 border-t pt-3" style={{ borderColor: 'var(--st-border)' }}>
+                          <SwitchRow
+                            label="Use an AI website in the embedded browser"
+                            description="Sends model requests through the signed-in ChatGPT tab in the embedded browser. Gemini, DeepSeek, and Z.ai can be identified, but their structured AgentOS tool protocol is not verified and requests are blocked before submission. Tool execution uses AgentOS permissions and approvals. Image attachments are not supported yet."
+                            checked={!!draft.llm.browser_provider_enabled}
+                            onChange={(checked) => updateDraft((current) => ({
+                              ...current,
+                              llm: { ...current.llm, browser_provider_enabled: checked },
+                            }))}
+                          />
+                          <p className="st-hint mt-2">Open ChatGPT and sign in inside the embedded browser before starting a task.</p>
+                        </div>
                       </div>
                     </SettingsCard>
                     <SettingsCard
