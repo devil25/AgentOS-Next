@@ -115,7 +115,7 @@ def _tool_text(result: Any, *, _depth: int = 0) -> str:
 
     lines = getattr(result, "lines", None)
     if isinstance(lines, list):
-        return "\n".join(str(line) for line in lines)
+        return _tool_text("\n".join(str(line) for line in lines), _depth=_depth + 1)
 
     if isinstance(result, list):
         parts = [
@@ -123,7 +123,7 @@ def _tool_text(result: Any, *, _depth: int = 0) -> str:
             for item in result
             if isinstance(item, dict) and item.get("type") == "text"
         ]
-        return "\n".join(part for part in parts if part)
+        return _tool_text("\n".join(part for part in parts if part), _depth=_depth + 1)
 
     if isinstance(result, dict):
         _raise_for_tool_failure(result)
@@ -141,7 +141,7 @@ def _tool_text(result: Any, *, _depth: int = 0) -> str:
                 if isinstance(item, dict) and item.get("type", "text") == "text" and item.get("text") is not None
             ]
             if parts:
-                return "\n".join(parts)
+                return _tool_text("\n".join(parts), _depth=_depth + 1)
 
         structured = result.get("structured_content") or result.get("structuredContent")
         if structured is not None:
