@@ -530,7 +530,7 @@ def test_runtime_failure_is_sent_as_a_terminal_sse_error(monkeypatch):
     monkeypatch.setattr(chat_routes, "_prepare_conversation_workspace", lambda req, conv_id: None)
     monkeypatch.setattr(chat_routes, "publish_ui_event", lambda *args, **kwargs: None)
     monkeypatch.setattr(chat_routes, "load_agent_settings", lambda _settings: object())
-    monkeypatch.setattr(chat_routes, "build_runtime_namespace", lambda *_args: object())
+    monkeypatch.setattr(chat_routes, "build_runtime_namespace", lambda *_args: SimpleNamespace(llm=SimpleNamespace(browser_provider_enabled=False)))
     monkeypatch.setattr(runtime, "run_agent_stream", fail_stream)
 
     async def scenario():
