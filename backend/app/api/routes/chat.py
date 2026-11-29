@@ -161,6 +161,12 @@ async def chat(req: ChatRequest, request: Request):
                 data={"error_type": type(e).__name__, "error_msg": str(e)[:300]},
             )
             logger.exception("Chat turn failed")
+            # The browser client requires a terminal SSE event. Previously this
+            # exception was only logged, so the stream closed silently and the
+            # UI could report only the generic "connection ended" message.
+            error_code = str(getattr(e, "code", "") or "chat_run_failed")
+            error_message = str(e).strip()[:1000] or "The task failed before completion."
+            inbox.stream.publish("error", {"code": error_code, "message": error_message})
         finally:
             unregister_steering(inbox)
             inbox.stream.close()

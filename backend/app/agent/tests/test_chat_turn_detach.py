@@ -515,3 +515,34 @@ def test_active_scope_conflict_is_rejected_before_a_second_run_row(tmp_path, mon
     assert first.journal.snapshot("active-first")["status"] == "running"
     assert database.fetchone("SELECT COUNT(*) FROM agent_runs")[0] == 1
     database.close()
+
+
+def test_runtime_failure_is_sent_as_a_terminal_sse_error(monkeypatch):
+    from app.agent import runtime
+
+    class ProviderFailure(RuntimeError):
+        code = "provider_session_unavailable"
+
+    async def fail_stream(**kwargs):
+        raise ProviderFailure("No active embedded provider tab was available.")
+        yield  # Make this an async generator.
+
+    monkeypatch.setattr(chat_routes, "_prepare_conversation_workspace", lambda req, conv_id: None)
+    monkeypatch.setattr(chat_routes, "publish_ui_event", lambda *args, **kwargs: None)
+    monkeypatch.setattr(chat_routes, "load_agent_settings", lambda _settings: object())
+    monkeypatch.setattr(chat_routes, "build_runtime_namespace", lambda *_args: object())
+    monkeypatch.setattr(runtime, "run_agent_stream", fail_stream)
+
+    async def scenario():
+        response = await chat_routes.chat(
+            ChatRequest(message="Write a short greeting", provider_route="chatgpt"),
+            _request("provider-error-session"),
+        )
+        chunks = [chunk async for chunk in response.body_iterator]
+        assert any(b"event: turn_started" in chunk for chunk in chunks)
+        error_chunks = [chunk for chunk in chunks if b"event: error" in chunk]
+        assert len(error_chunks) == 1
+        assert b'"code": "provider_session_unavailable"' in error_chunks[0]
+        assert b"No active embedded provider tab was available." in error_chunks[0]
+
+    asyncio.run(scenario())
