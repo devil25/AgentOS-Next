@@ -423,7 +423,15 @@ class ProviderWebSession:
                 if attempt == 1 and isinstance(rollover_task_text, str) and rollover_task_text.strip()
                 else task_text
             )
-            prompt = build_provider_envelope_prompt(request_text, available_tools, markers)
+            try:
+                prompt = build_provider_envelope_prompt(request_text, available_tools, markers)
+            except ProviderSnapshotError as exc:
+                code = (
+                    "provider_prompt_too_large"
+                    if "provider_prompt_too_large" in str(exc)
+                    else "invalid_provider_prompt"
+                )
+                raise ProviderWebError(code, str(exc)) from exc
             try:
                 submission = await self.submit_message(prompt, expected_provider=provider)
             except ProviderWebError as exc:
