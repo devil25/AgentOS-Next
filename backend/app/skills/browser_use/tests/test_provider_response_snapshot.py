@@ -140,3 +140,47 @@ def test_native_snapshot_parser_does_not_treat_interactive_markers_as_response()
 
     with pytest.raises(ProviderSnapshotError, match="missing or ambiguous"):
         extract_provider_envelope(snapshot, MARKERS, TOOLS)
+
+
+
+def test_provider_prompt_compacts_tool_annotations_but_preserves_schema_contract():
+    markers = ProviderResponseMarkers.create()
+    prompt = build_provider_envelope_prompt(
+        "Read the requested file.",
+        [{
+            "name": "read_file",
+            "description": "Verbose description " * 2000,
+            "parameters": {
+                "type": "object",
+                "description": "Verbose schema description " * 2000,
+                "properties": {
+                    "path": {
+                        "type": "string",
+                        "description": "Verbose field description " * 2000,
+                        "minLength": 1,
+                    }
+                },
+                "required": ["path"],
+            },
+        }],
+        markers,
+    )
+
+    assert len(prompt) <= 15_000
+    assert len(prompt.encode("utf-8")) <= 48 * 1024
+    assert '"name":"read_file"' in prompt
+    assert '"required":["path"]' in prompt
+    assert '"minLength":1' in prompt
+    assert "Verbose description" not in prompt
+    assert "Verbose schema description" not in prompt
+
+
+def test_provider_prompt_rejects_oversized_task_before_returning_prompt():
+    markers = ProviderResponseMarkers.create()
+
+    with pytest.raises(ProviderSnapshotError, match="provider_prompt_too_large"):
+        build_provider_envelope_prompt(
+            "Important original task " + ("x" * 16_000),
+            TOOLS,
+            markers,
+        )
