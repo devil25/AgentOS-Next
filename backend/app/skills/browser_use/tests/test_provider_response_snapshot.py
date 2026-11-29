@@ -170,6 +170,7 @@ def test_provider_prompt_compacts_tool_annotations_but_preserves_schema_contract
     assert len(prompt.encode("utf-8")) <= 48 * 1024
     assert '"name":"read_file"' in prompt
     assert '"required":["path"]' in prompt
+    assert '"path":{"type":"string","minLength":1}' in prompt
     assert '"minLength":1' in prompt
     assert "Verbose description " * 20 not in prompt
     assert "Verbose schema description" not in prompt
